@@ -1,4 +1,4 @@
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -688,7 +688,8 @@ function paintSync() {
   const b = $('#syncb'); if (!b) return;
   let t, cls;
   if (Store.state === 'syncing') { t = '↻ Guardando'; cls = ''; }
-  else if (Store.state === 'auth' || !Auth.get()) { t = Store.dirty ? '⚠ Conectar' : 'Drive ⚠'; cls = 'warn'; }
+  else if (localStorage.getItem('needLogin')) { t = '⚠ Conectar'; cls = 'warn'; }
+  else if (Store.state === 'auth' || !Auth.get()) { t = Store.dirty ? '↻ Pendiente' : '✓ Drive'; cls = Store.dirty ? '' : 'ok'; }
   else if (Store.state === 'error') { t = '⚠ Sin conexión'; cls = 'warn'; }
   else if (Store.dirty) { t = '↻ Pendiente'; cls = ''; }
   else { t = '✓ Drive'; cls = 'ok'; }
@@ -699,7 +700,7 @@ const hhmm = ts => { const d = new Date(ts); return p2(d.getHours()) + ':' + p2(
 function accountDlg() {
   const tok = !!Auth.get(), np = D.pacientes.filter(p => p.prueba).length;
   const st = Store.state === 'error' ? 'No se ha podido conectar con Google Drive. Tus cambios están guardados en este dispositivo y se subirán solos cuando vuelva la conexión.'
-    : !tok ? (Store.dirty ? 'Hay cambios guardados solo en este dispositivo. Conéctate con Google para subirlos a Drive.' : 'La sesión de Google ha caducado (dura una hora). Conéctate para seguir sincronizando.')
+    : !tok ? (localStorage.getItem('needLogin') ? 'Google ha cerrado tu sesión. Vuelve a entrar para seguir guardando en Drive. Mientras tanto, todo se guarda en este dispositivo.' : (Store.dirty ? 'Los últimos cambios están guardados en este dispositivo y se subirán a Drive solos la próxima vez que abras la app.' : 'Todo guardado. La conexión con Google se renueva sola al abrir la app.'))
       : Store.dirty ? 'Subiendo los últimos cambios a Drive…' : `Todo guardado en tu Google Drive${Store.lastSync ? ' (' + (new Date(Store.lastSync).toDateString() === new Date().toDateString() ? 'hoy a las ' + hhmm(Store.lastSync) : fmt(iso(new Date(Store.lastSync)))) + ')' : ''}.`;
   dlg(`<h2>Copia en Google Drive</h2><p>${st}</p><p class="muted" style="font-size:14px;margin-top:6px">Cuenta: ${esc(Store.email || '—')}</p>
     <div class="menu">
@@ -768,9 +769,13 @@ async function boot() {
   const red = Auth.takeRedirect();
   let local = null;
   try { local = await Store.loadLocal(); } catch (e) { console.warn(e); }
-  if (red && red.error) { V.gateMsg = red.error === 'access_denied' ? 'Has cancelado la entrada con Google.' : 'Google no ha dejado entrar (' + red.error + ').'; }
+  if (red && red.purpose === 'silent') {
+    if (red.error) localStorage.setItem('needLogin', '1');      // Google pide entrar de nuevo: se avisa con "⚠ Conectar"
+  } else if (red && !red.error) localStorage.removeItem('needLogin');
+  if (red && red.purpose === 'silent' && !red.error) localStorage.removeItem('needLogin');
+  if (red && red.error && red.purpose !== 'silent') { V.gateMsg = red.error === 'access_denied' ? 'Has cancelado la entrada con Google.' : 'Google no ha dejado entrar (' + red.error + ').'; }
   if (local) {
-    D = migrate(local); snapshot(D); enterApp();
+    D = migrate(local); snapshot(D); enterApp(); restoreUI();
     if (red && !red.error && Store.email) {
       try {
         const e = await Drive.email();
@@ -778,7 +783,7 @@ async function boot() {
         if (red.purpose === 'resetpin') setPinDlg(null, 'Nuevo PIN');
       } catch (e) { console.warn(e); }
     }
-    doSync();
+    doSync(); maybeRenew(1200);
     return;
   }
   if (!Auth.get()) { V.screen = 'welcome'; return render(); }
@@ -799,9 +804,44 @@ async function boot() {
     V.screen = 'error'; V.gateMsg = e.message; render();
   }
 }
+/* ======= renovación automática de la conexión con Google =======
+   Google da permisos de una hora. Al abrir la app o volver a ella, si el permiso caduca pronto,
+   la app da un salto rápido a Google y vuelve sola (sin pantallas si tu sesión de Google sigue abierta).
+   Nunca lo hace con una ventana abierta ni mientras escribes. Todo se guarda antes en el dispositivo. */
+const busy = () => !!document.querySelector('dialog[open]') || !!(document.activeElement && document.activeElement.matches('input,textarea'));
+function saveUI() { try { sessionStorage.setItem('ui', JSON.stringify({ tab: V.tab, view: V.view === 'edit' ? 'list' : V.view, pid: V.pid, day: V.day, q: V.q, unl: V.unlocked ? V.lastAct : 0, y: scrollY })); } catch { } }
+function restoreUI() {
+  try {
+    const u = JSON.parse(sessionStorage.getItem('ui') || 'null'); sessionStorage.removeItem('ui'); if (!u) return;
+    Object.assign(V, { tab: u.tab, view: u.view, pid: u.pid, day: u.day, q: u.q || '' });
+    if (u.unl && Date.now() - u.unl < LOCK_MIN * 60000) { V.unlocked = true; V.lastAct = u.unl; }
+    if (V.view === 'ficha') { const p = pat(V.pid); if (!p || !V.unlocked) V.view = 'list'; else { const v = p.visitas.find(v => v.fecha === today()); V.visitId = v ? v.id : null; } }
+    render(); scrollTo(0, u.y || 0);
+  } catch (e) { console.warn(e); }
+}
+window.onBeforeLogin = () => { saveUI(); };
+let renewT = null;
+function maybeRenew(delay = 700) {
+  clearTimeout(renewT);
+  renewT = setTimeout(async () => {
+    if (V.screen !== 'app' || document.visibilityState !== 'visible' || !Store.email) return;
+    if (localStorage.getItem('needLogin')) return;                       // hace falta entrar a mano: se avisa con "⚠ Conectar"
+    if (!Auth.soon(15 * 60000)) return;                                   // aún quedan más de 15 minutos
+    const last = Number(sessionStorage.getItem('lastRenew') || 0);
+    if (Date.now() - last < 5 * 60000) return;                            // como mucho un intento cada 5 minutos
+    if (busy()) return;                                                   // nunca mientras escribes o con una ventana abierta
+    sessionStorage.setItem('lastRenew', String(Date.now()));
+    await flushNow();
+    if (busy()) return;
+    Auth.login('silent', Store.email);
+  }, delay);
+}
 // sincroniza de vez en cuando y al volver a la app
 setInterval(() => { if (V.screen === 'app' && Auth.get() && (Store.dirty || Date.now() - (Store.lastSync || 0) > 120000)) doSync(); }, 30000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && V.screen === 'app') doSync(); else flushNow(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && V.screen === 'app') { if (Auth.get()) doSync(); maybeRenew(); }
+  else flushNow();
+});
 window.addEventListener('online', () => { if (V.screen === 'app') doSync(); });
 window.addEventListener('pagehide', () => { flushNow(); });
 $('#syncb').onclick = accountDlg;

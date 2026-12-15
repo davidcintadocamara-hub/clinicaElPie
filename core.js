@@ -41,20 +41,24 @@ const Crypto = {
 /* ---------- inicio de sesión con Google (sin servidor, por redirección) ---------- */
 const Auth = {
   get() { try { const t = JSON.parse(localStorage.getItem('g_tok') || 'null'); return t && t.exp > Date.now() + 60000 ? t.t : null; } catch { return null; } },
+  // true si el permiso caduca en menos de "ms" (o ya ha caducado)
+  soon(ms) { try { const t = JSON.parse(localStorage.getItem('g_tok') || 'null'); return !t || t.exp < Date.now() + ms; } catch { return true; } },
   set(t, secs) { localStorage.setItem('g_tok', JSON.stringify({ t, exp: Date.now() + secs * 1000 })); },
   clear() { localStorage.removeItem('g_tok'); },
   login(purpose = 'login', hint) {
-    if (DEV) { Auth.set('dev-token', 3600); sessionStorage.setItem('g_purpose', purpose); location.reload(); return; }
+    if (window.onBeforeLogin) window.onBeforeLogin();
+    if (DEV) { if (purpose === 'silent' && CFG.devSilentFails) { sessionStorage.setItem('g_purpose', 'silent'); sessionStorage.setItem('g_err', 'login_required'); location.reload(); return; } Auth.set('dev-token', CFG.devTokenSecs || 3600); sessionStorage.setItem('g_purpose', purpose); location.reload(); return; }
     const st = b64(crypto.getRandomValues(new Uint8Array(12))).replace(/[^a-z0-9]/gi, '');
     sessionStorage.setItem('g_state', st); sessionStorage.setItem('g_purpose', purpose);
     const p = new URLSearchParams({ client_id: CFG.googleClientId, redirect_uri: CFG.redirectUri || (location.origin + location.pathname), response_type: 'token', scope: SCOPE, include_granted_scopes: 'true', state: st });
     if (hint) p.set('login_hint', hint);
     if (purpose === 'resetpin') p.set('prompt', 'select_account');
+    if (purpose === 'silent') p.set('prompt', 'none');   // renovación sin pantallas si la sesión de Google sigue abierta
     location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + p;
   },
   // Lee la respuesta de Google al volver (#access_token=...). Devuelve el propósito o null.
   takeRedirect() {
-    if (DEV) { const p = sessionStorage.getItem('g_purpose'); sessionStorage.removeItem('g_purpose'); return p ? { purpose: p } : null; }
+    if (DEV) { const p = sessionStorage.getItem('g_purpose'), e = sessionStorage.getItem('g_err'); sessionStorage.removeItem('g_purpose'); sessionStorage.removeItem('g_err'); return p ? (e ? { purpose: p, error: e } : { purpose: p }) : null; }
     if (!location.hash.includes('access_token') && !location.hash.includes('error=')) return null;
     const h = new URLSearchParams(location.hash.slice(1));
     history.replaceState(null, '', location.pathname);
