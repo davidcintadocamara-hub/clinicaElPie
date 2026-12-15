@@ -1,4 +1,4 @@
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.2.2';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -811,7 +811,7 @@ function cajaHTML() {
     ${c.rows.length ? `<section class="card"><h2>Por concepto</h2>${c.conc.map(([k, n]) => `<div class="cbar"><span>${esc(k)}</span><span class="bar"><i style="width:${n / max * 100}%"></i></span><b>${eur(n)}</b></div>`).join('')}</section>
     <section class="card"><h2>Detalle</h2><ul class="cdet">${c.rows.map(r => `<li data-p="${r.p.id}">${V.cajaMode !== 'd' ? `<span class="d">${fmt(r.fecha).slice(0, 5)}</span>` : ''}<span class="x"><b>${esc(r.p.nombre)}</b> <span class="muted">P${r.p.num}</span><br><span class="muted">${esc(r.concepto)}</span></span><b>${eur(r.importe)}</b></li>`).join('')}</ul></section>`
       : `<p class="empty card">No hay nada cobrado ${V.cajaMode === 'd' ? 'este día' : V.cajaMode === 'w' ? 'esta semana' : 'este mes'}.</p>`}
-    <div class="row" style="margin-top:4px"><button class="btn pri" id="xls" style="flex:1">Descargar Excel</button><button class="btn" id="pdf" style="flex:1">Informe PDF</button></div>
+    <div class="row" style="margin-top:4px"><button class="btn pri" id="xls" style="flex:1">Descargar Excel</button><button class="btn pri" id="pdf" style="flex:1">Informe PDF</button></div>
     <p class="note" style="margin-top:10px">Lo cobrado sale de lo apuntado en «Cobro de hoy» de cada visita. Para corregir un importe, abre la visita en la ficha.</p>`;
 }
 function bindCaja() {
@@ -828,6 +828,7 @@ function bindCaja() {
   $$('.cdet [data-p]').forEach(li => li.onclick = () => openPat(li.dataset.p));
   $('#xls').onclick = cajaExcel;
   $('#pdf').onclick = cajaPDF;
+  loadPDF().catch(() => { });   // se prepara antes para que el botón responda al instante
 }
 const cajaName = c => 'Caja ' + (c.a === c.b ? c.a : c.a + ' a ' + c.b);
 function loadXLSX() {
@@ -845,20 +846,141 @@ async function cajaExcel() {
   X.utils.book_append_sheet(wb, s1, 'Resumen'); X.utils.book_append_sheet(wb, s2, 'Detalle');
   X.writeFile(wb, cajaName(c) + '.xlsx');
 }
-function cajaPDF() {
-  const c = cajaData();
-  let pr = $('#print'); if (!pr) { pr = document.createElement('div'); pr.id = 'print'; document.body.appendChild(pr); }
-  pr.innerHTML = `<div class="ph"><svg viewBox="0 0 64 64">${LOGO}</svg><div><h1>Informe de caja</h1><p>${esc(c.title)}</p></div></div>
-    <table class="sum"><tr><td>Cobrado</td><td>${eur(c.total)}</td></tr><tr><td>Visitas cobradas</td><td>${c.visits}</td></tr><tr><td>Papilomas pendiente de cobro (todo el tiempo)</td><td>${eur(c.pend)}</td></tr></table>
-    <h2>Por concepto</h2><table>${c.conc.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${eur(n)}</td></tr>`).join('') || '<tr><td>Sin cobros</td><td></td></tr>'}<tr class="t"><td>Total</td><td>${eur(c.total)}</td></tr></table>
-    ${c.a !== c.b && Object.keys(c.days).length ? `<h2>Por día</h2><table>${Object.entries(c.days).sort().map(([d, n]) => `<tr><td>${cap(longDate(d))}</td><td>${eur(n)}</td></tr>`).join('')}</table>` : ''}
-    <h2>Detalle</h2><table><tr class="hd"><td>Fecha</td><td>Paciente</td><td>Concepto</td><td>Importe</td></tr>${c.rows.map(r => `<tr><td>${fmt(r.fecha)}</td><td>P${r.p.num} ${esc(r.p.nombre)}</td><td>${esc(r.concepto)}</td><td>${eur(r.importe)}</td></tr>`).join('')}</table>
-    <p class="pf">Generado el ${fmt(today())}</p>`;
-  const t = document.title; document.title = cajaName(c);
-  document.body.classList.add('printing');
-  const done = () => { document.body.classList.remove('printing'); document.title = t; window.removeEventListener('afterprint', done); };
-  window.addEventListener('afterprint', done);
-  setTimeout(() => { window.print(); setTimeout(done, 1500); }, 50);
+/* --- informe PDF: se crea un PDF de verdad (funciona también en la app instalada en el iPhone) --- */
+function loadScript(src, glob) {
+  if (glob()) return Promise.resolve(glob());
+  if (!loadScript.p) loadScript.p = {};
+  return loadScript.p[src] = loadScript.p[src] || new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(glob()); s.onerror = () => { delete loadScript.p[src]; ko(new Error('No se pudo cargar')); }; document.head.appendChild(s); });
+}
+const loadPDF = () => loadScript('jspdf.umd.min.js', () => window.jspdf && window.jspdf.jsPDF);
+function logoPNG() {
+  return new Promise(ok => {
+    const img = new Image(), c = document.createElement('canvas'); c.width = c.height = 256;
+    img.onload = () => { const g = c.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, 256, 256, 56) : g.rect(0, 0, 256, 256); g.fill(); g.drawImage(img, 16, 16, 224, 224); ok(c.toDataURL('image/png')); };
+    img.onerror = () => ok(null);
+    img.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256">${LOGO}</svg>`);
+  });
+}
+const PAL = ['#1f3c9e', '#79c21f', '#e65100', '#8e24aa', '#00897b', '#c2185b', '#b8860b', '#3949ab', '#5d4037', '#00acc1'];
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+async function cajaPDF() {
+  const btn = $('#pdf'); if (btn) { btn.disabled = true; btn.textContent = 'Preparando…'; }
+  const reset = () => { const b = $('#pdf'); if (b) { b.disabled = false; b.textContent = 'Informe PDF'; } };
+  let J; try { J = await loadPDF(); } catch { reset(); return toast('No se pudo preparar el PDF. Comprueba la conexión.'); }
+  const c = cajaData(), logo = await logoPNG();
+  const doc = new J({ unit: 'mm', format: 'a4' }), PW = 210, PH = 297, M = 14, CW = PW - 2 * M;
+  const fill = h => doc.setFillColor(...hex(h)), ink = h => doc.setTextColor(...hex(h)), draw = h => doc.setDrawColor(...hex(h));
+  const font = (sz, st = 'normal') => { doc.setFont('helvetica', st); doc.setFontSize(sz); };
+  const E = n => eur(n).replace(/ /g, ' ');
+  // cabecera
+  fill('#1f3c9e'); doc.rect(0, 0, PW, 38, 'F'); fill('#79c21f'); doc.rect(0, 38, PW, 1.6, 'F');
+  if (logo) doc.addImage(logo, 'PNG', M, 8, 22, 22);
+  ink('#ffffff'); font(21, 'bold'); doc.text('Informe de caja', M + 28, 18);
+  font(12.5); doc.text(c.title, M + 28, 26);
+  font(9); doc.text('Clínica podológica', PW - M, 15, { align: 'right' }); doc.text('Generado el ' + fmt(today()), PW - M, 21, { align: 'right' });
+  let y = 48;
+  // tarjetas
+  const media = c.visits ? r2(c.total / c.visits) : 0;
+  const K = [['COBRADO', E(c.total), '#1f3c9e', '#e6ebfa'], ['VISITAS COBRADAS', String(c.visits), '#141a33', '#f1f3f9'], ['MEDIA POR VISITA', E(media), '#141a33', '#f1f3f9'], ['PAPILOMAS PENDIENTE', E(c.pend), c.pend ? '#c62828' : '#141a33', c.pend ? '#fdecec' : '#f1f3f9']];
+  const kw = (CW - 3 * 4) / 4;
+  K.forEach(([l, v, col, bg], i) => {
+    const x = M + i * (kw + 4); fill(bg); doc.roundedRect(x, y, kw, 25, 3, 3, 'F');
+    ink('#59627f'); font(7.5, 'bold'); doc.text(l, x + kw / 2, y + 7, { align: 'center' });
+    ink(col); font(i === 0 ? 17 : 15, 'bold'); doc.text(v, x + kw / 2, y + 17, { align: 'center' });
+  });
+  font(7.5); ink('#59627f'); doc.text(`Pendiente de papilomas: ${c.npend} ${c.npend === 1 ? 'paciente' : 'pacientes'}, contando todo el tiempo.`, PW - M, y + 30, { align: 'right' });
+  y += 38;
+  const sec = t => { ink('#141a33'); font(13, 'bold'); doc.text(t, M, y); fill('#79c21f'); doc.rect(M, y + 2, 14, 1, 'F'); y += 9; };
+  const need = h => { if (y + h > PH - 16) { doc.addPage(); y = 18; } };
+  if (!c.rows.length) { ink('#59627f'); font(12); doc.text('No hay nada cobrado en este periodo.', PW / 2, y + 10, { align: 'center' }); y += 20; }
+  else {
+    // por concepto
+    sec('Por concepto');
+    const max = Math.max(...c.conc.map(x => x[1])), bx = M + 42, bw = CW - 42 - 46;
+    c.conc.forEach(([k, n], i) => {
+      need(9); const col = k === 'Papilomas' ? '#d32f2f' : PAL[i % PAL.length];
+      ink('#141a33'); font(10.5, 'bold'); doc.text(doc.splitTextToSize(k, 40)[0], M, y + 4.2);
+      fill('#eef1f8'); doc.roundedRect(bx, y, bw, 6, 3, 3, 'F'); fill(col); doc.roundedRect(bx, y, Math.max(6, bw * n / max), 6, 3, 3, 'F');
+      font(10.5, 'bold'); doc.text(E(n), PW - M - 14, y + 4.2, { align: 'right' });
+      ink('#59627f'); font(9); doc.text(Math.round(n / c.total * 100) + '%', PW - M, y + 4.2, { align: 'right' });
+      y += 9;
+    });
+    draw('#dbe0ee'); doc.setLineWidth(.3); doc.line(M, y, PW - M, y); y += 5.5;
+    ink('#141a33'); font(11, 'bold'); doc.text('Total', M, y); doc.text(E(c.total), PW - M - 14, y, { align: 'right' }); y += 10;
+    // por día (semana o mes)
+    if (c.a !== c.b) {
+      need(62); sec(V.cajaMode === 'w' ? 'Cada día de la semana' : 'Cada día del mes');
+      const days = []; for (let d = c.a; d <= c.b; d = addDays(d, 1)) days.push(d);
+      const ch = 40, top = y, base = y + ch, cw2 = CW / days.length, dm = Math.max(1, ...days.map(d => c.days[d] || 0));
+      draw('#dbe0ee'); doc.setLineWidth(.2); [0, .5, 1].forEach(f => doc.line(M, base - ch * f, PW - M, base - ch * f));
+      ink('#59627f'); font(6.5); doc.text(E(dm), M, top - 1);
+      days.forEach((d, i) => {
+        const n = c.days[d] || 0, x = M + i * cw2, h = ch * n / dm, wd = parse(d).getDay();
+        if (n) { fill('#1f3c9e'); doc.rect(x + cw2 * .18, base - h, cw2 * .64, h, 'F'); }
+        if (n && days.length <= 7) { ink('#141a33'); font(8.5, 'bold'); doc.text(E(n), x + cw2 / 2, base - h - 1.5, { align: 'center' }); }
+        ink('#59627f'); font(days.length <= 7 ? 8.5 : 6.5);
+        doc.text(days.length <= 7 ? cap(DOW[wd].slice(0, 3)) + ' ' + parse(d).getDate() : String(parse(d).getDate()), x + cw2 / 2, base + 4, { align: 'center' });
+      });
+      y = base + 12;
+      if (days.length > 7) {
+        const best = Object.entries(c.days).sort((a, b) => b[1] - a[1])[0], nd = Object.keys(c.days).length;
+        ink('#59627f'); font(9); doc.text(`Días con cobros: ${nd} · media por día trabajado: ${E(r2(c.total / nd))} · mejor día: ${cap(longDate(best[0]))} (${E(best[1])})`, M, y - 4); y += 4;
+      }
+    }
+  }
+  // papilomas pendientes
+  const pend = []; D.pacientes.forEach(p => (p.paps || []).forEach(pp => { const l = papLeft(p, pp); if (l > 0) pend.push({ p, pp, l, paid: papPaid(p, pp) }); }));
+  if (pend.length) {
+    need(24); sec('Papilomas pendientes de cobro');
+    pend.sort((a, b) => b.l - a.l).forEach(({ p, pp, l, paid }) => {
+      need(8); ink('#141a33'); font(10, 'bold'); doc.text(`P${p.num}  ${p.nombre}`, M, y);
+      font(9); ink('#59627f'); doc.text(`${pp.cerrado ? 'curado' : 'en curso'} · pagado ${E(paid)} de ${E(pp.total)}`, M + 95, y);
+      ink('#c62828'); font(10, 'bold'); doc.text('quedan ' + E(l), PW - M, y, { align: 'right' }); y += 6.5;
+    });
+    y += 4;
+  }
+  // detalle
+  if (c.rows.length) {
+    need(24); sec('Detalle de cobros');
+    const cols = [[M + 2, 'Fecha'], [M + 26, 'Nº'], [M + 44, 'Paciente'], [M + 120, 'Concepto'], [PW - M - 2, 'Importe']];
+    const head = () => { fill('#1f3c9e'); doc.rect(M, y - 4.6, CW, 7, 'F'); ink('#ffffff'); font(9, 'bold'); cols.forEach(([x, t], i) => doc.text(t, x, y, i === 4 ? { align: 'right' } : {})); y += 7; };
+    head();
+    c.rows.forEach((r, i) => {
+      if (y + 6 > PH - 16) { doc.addPage(); y = 18; head(); }
+      if (i % 2) { fill('#f4f6fb'); doc.rect(M, y - 4.4, CW, 6.6, 'F'); }
+      ink('#141a33'); font(9);
+      doc.text(fmt(r.fecha), cols[0][0], y); doc.text('P' + r.p.num, cols[1][0], y);
+      doc.text(doc.splitTextToSize(r.p.nombre, 74)[0], cols[2][0], y); doc.text(doc.splitTextToSize(r.concepto, 44)[0], cols[3][0], y);
+      font(9, 'bold'); doc.text(E(r.importe), cols[4][0], y, { align: 'right' }); y += 6.6;
+    });
+    draw('#141a33'); doc.setLineWidth(.5); doc.line(M, y - 3.6, PW - M, y - 3.6); y += 2;
+    ink('#141a33'); font(11, 'bold'); doc.text('Total', M + 2, y); doc.text(E(c.total), PW - M - 2, y, { align: 'right' });
+  }
+  // pie de página
+  const np = doc.getNumberOfPages();
+  for (let i = 1; i <= np; i++) { doc.setPage(i); ink('#9aa2bd'); font(8); doc.text(`Informe de caja · ${c.title}`, M, PH - 8); doc.text(`Página ${i} de ${np}`, PW - M, PH - 8, { align: 'right' }); }
+  const name = cajaName(c) + '.pdf', blob = doc.output('blob');
+  reset(); sharePDF(blob, name);
+}
+// En el móvil abre el menú de compartir (guardar en Archivos, imprimir, WhatsApp, correo…). En el ordenador lo descarga.
+async function sharePDF(blob, name) {
+  const file = new File([blob], name, { type: 'application/pdf' });
+  const mobile = matchMedia('(pointer:coarse)').matches;
+  if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+    // si el navegador pide un toque más, se ofrece un botón
+    return dlg(`<h2>Informe listo</h2><p>${esc(name)}</p><div class="acts"><span class="sp"></span><button class="btn" data-x>Cerrar</button><button class="btn pri" id="shr">Compartir o guardar</button></div>`, d => {
+      d.querySelector('#shr').onclick = async () => { d.close(); try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name !== 'AbortError') dlPDF(blob, name); } };
+    });
+  }
+  dlPDF(blob, name);
+}
+function dlPDF(blob, name) {
+  const u = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+  toast('Informe descargado');
 }
 
 /* ======= PIN: solo para abrir fichas. La agenda y el vínculo de citas funcionan sin PIN ======= */
