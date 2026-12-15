@@ -1,0 +1,48 @@
+# Notas del proyecto: app de la clínica podológica
+
+Versión cerrada a 15/12/2026: **1.2.2**.
+
+## Dónde está todo
+- **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
+- **Código:** repositorio GitHub `davidcintadocamara-hub/clinicaElPie`, rama `main`. GitHub Pages publica la rama `main` tal cual (no hay compilación).
+- **Datos:** cifrados en el dispositivo (IndexedDB) y en el Google Drive del usuario, en la carpeta oculta de la app (`appDataFolder`): `datos.enc` (datos cifrados) y `clave.json` (clave de cifrado). **No borrar `clave.json`**: sin ella no se pueden leer los datos.
+- **Google Cloud:** cliente OAuth tipo «Aplicación web», ID `252265985842-fk0gsqmfeqdcpr171bmmifftb46ei534.apps.googleusercontent.com` (está en `config.js`). Permiso pedido: solo `drive.appdata`.
+  - URIs de redirección y orígenes autorizados: `https://davidcintadocamara-hub.github.io` y `https://davidcintadocamara-hub.github.io/clinicaElPie/` (con y sin barra final). Si cambia la dirección de la app hay que añadirla allí, o Google da «Error 400 redirect_uri_mismatch».
+  - La app está en modo «prueba» en Google: la cuenta de David tiene que estar como usuario de prueba. Es normal el aviso de «app no verificada»: pulsar Continuar.
+
+## Archivos
+- `index.html`, `styles.css`: pantalla.
+- `config.js`: ID de Google y dirección de vuelta.
+- `core.js`: cifrado, Google (entrada y Drive), guardado local y sincronización por registros.
+- `app.js`: toda la interfaz (agenda, pacientes, ficha, caja, PIN).
+- `sw.js`: caché para que abra al instante y sin conexión. **Subir el nombre de `CACHE` en cada versión.**
+- `xlsx.mini.min.js` (SheetJS 0.18.5) y `jspdf.umd.min.js` (jsPDF 4.2.1): incluidos en el repositorio para el Excel y el PDF, sin depender de servidores externos.
+
+## Decisiones de diseño (acordadas con David)
+- Gratis y sencillo: sin servidor, sin dominio, sin cuentas aparte. Solo GitHub Pages y el Google Drive de David.
+- Los datos no se pueden perder: se guardan al instante en el dispositivo y se suben a Drive solos. Varios dispositivos se combinan registro a registro (gana el cambio más reciente de cada paciente, visita, cita…).
+- **Nunca bloquear a David mientras atiende o da citas.** Google da permisos de 1 hora; la app los renueva sola al abrirla o volver a ella, nunca con una ventana abierta ni escribiendo. Si Google pide entrar a mano, solo aparece «⚠ Conectar» arriba y todo sigue guardándose en el dispositivo.
+- La app abre en la **Agenda**, sin PIN. El **PIN** (4 cifras) solo protege fichas de pacientes, «Papilomas en curso» y la Caja; se bloquea tras 10 minutos sin uso. Si se olvida, se cambia entrando con Google (los datos no se tocan).
+- Nº de paciente automático con prefijo **P** (P975).
+- Agenda: turnos de mañana 9–15 y tarde 15–22, huecos de 20 min, huecos libres como botones. Una cita se escribe rápido (nombre, teléfono o P975) y se vincula a la ficha después.
+- Pie rectangular, con uñas, dedos, **zonas entre los dedos**, metatarsales, mediopié y talón. Patologías con forma y color (Heloma, Uña clavada, Papiloma, Onicomicosis, Silicona, Cirugía, Hiperhidrosis, Úlcera, Grieta) y se pueden añadir más. Resuelta = gris.
+- Motivos de visita: Quiropodia, Exploración, Revisión, Cirugía, Otra. En «Otra» se puede escribir qué ha sido (silicona, plantillas…).
+- **Cobros:** solo Quiropodia (27 €) y Revisión (15 €) tienen precio fijo; el resto se puede configurar en el menú Drive → «Precios de los tratamientos». Todo importe se puede cambiar a mano en cada visita. **Sin forma de pago y sin facturas** (decisión de David).
+- **Papilomas:** un único tratamiento por paciente (no por papiloma). David pone el precio total al empezar; en cada visita apunta lo que paga el paciente y la app calcula lo que queda. Cada papiloma se puede marcar como resuelto sin afectar al dinero. «Curado» cierra el tratamiento y pone en gris los que queden; lo que falte por pagar sigue como pendiente.
+- «Papilomas en curso»: lista ordenada por días sin venir (rojo a partir de 21 días), con Llamar y Dar cita.
+- **Caja:** día, semana (lunes a domingo) y mes. Excel (hojas Resumen y Detalle) e informe PDF con gráficos. En el móvil el PDF se abre con el menú de compartir.
+- Descartado por ahora: copias diarias extra en Drive, recordatorio de copia en USB, clave de recuperación impresa.
+
+## Historial de versiones
+- **1.0.0**: primera versión real: agenda, pacientes, ficha con pie y patologías, PIN, Google Drive cifrado, pacientes de prueba.
+- **1.1.0**: renovación automática de la conexión con Google sin interrumpir.
+- **1.2.0**: zonas entre los dedos, cobro de hoy, tratamiento de papilomas, «Papilomas en curso», pestaña Caja con Excel, precios configurables.
+- **1.2.1**: «Otra» con texto libre (sale así en historial y caja).
+- **1.2.2**: informe PDF de verdad y con diseño (antes el botón no hacía nada en el iPhone).
+
+## Pendiente de comprobar
+- El informe PDF en un iPhone real (en la app instalada): probado solo en un móvil simulado.
+- Que la reconexión automática con Google se note poco en el día a día (pasada la hora de permiso).
+
+## Para probar
+Menú Drive (botón de arriba) → «Añadir pacientes de prueba» y, al acabar, «Borrar los pacientes de prueba». Los pacientes reales no se tocan.
