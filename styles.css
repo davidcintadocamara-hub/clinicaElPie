@@ -122,7 +122,7 @@ label.f{display:block;font-size:14px;color:var(--ink2);margin:10px 0 4px;font-we
 .slot .du{font-size:13px;color:var(--ink2);padding:12px 14px 0 0;flex:none}
 .slot.out{border-left-color:var(--red)}
 .daygrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 14px}
-@media(min-width:760px){.daygrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.freec{position:sticky;top:72px}}
+@media(min-width:760px){.daygrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.daygrid>div:first-child{position:sticky;top:72px}}
 .freec h3{font-size:15px;font-weight:800;margin:10px 0 6px}
 .freec h3:first-of-type{margin-top:0}
 .freec h3 span{font-weight:600;color:var(--ink2)}
@@ -247,3 +247,9 @@ dialog .acts{display:flex;gap:8px;flex-wrap:wrap;margin:16px -18px 0;padding:12p
 }
 a.btn{color:inherit;text-decoration:none}
 .cl .otx{flex:1;font-weight:700;padding:8px 10px!important}
+.turn.cerr.on{border-color:var(--red);background:var(--red2);color:var(--red)}
+.day.closed .c{color:var(--red)}
+.day.on.closed .c{color:#fff}
+.wk{grid-template-columns:auto 1fr 1fr 1fr}
+.sinh h2{flex-wrap:wrap}
+.slot.nh{border-left-color:var(--lime)}

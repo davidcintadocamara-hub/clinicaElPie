@@ -1,4 +1,4 @@
-const APP_VERSION = '1.2.3';
+const APP_VERSION = '1.3.0';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -323,7 +323,7 @@ function fichaHTML() {
       <div><b>Antecedentes</b>${esc(p.antecedentes) || '<span class="muted">—</span>'}</div>
       <div><b>Medicación</b>${esc(p.medicacion) || '<span class="muted">—</span>'}</div>
       ${p.alergias ? '' : '<div><b>Alergias</b><span class="muted">Ninguna registrada</span></div>'}
-    </div>${nxt ? `<div class="nextc">Próxima cita: <b>${longDate(nxt.fecha)}, ${nxt.hora}</b></div>` : ''}</section>
+    </div>${nxt ? `<div class="nextc">Próxima cita: <b>${longDate(nxt.fecha)}, ${nxt.hora || 'sin hora'}</b></div>` : ''}</section>
     <div class="cols">
       <div>
         <section class="card">
@@ -622,24 +622,30 @@ function bindEdit() {
 /* ======= AGENDA ======= */
 const TURNOS = { m: ['Mañana', '09:00', '15:00'], t: ['Tarde', '15:00', '22:00'] };
 const turnsOf = d => D.dias[d] ?? D.semana[parse(d).getDay()] ?? [];
-const citasOf = d => D.citas.filter(c => c.fecha === d).sort((a, b) => a.hora.localeCompare(b.hora));
+// citas con hora; las «sin hora» (pacientes que se pasan cuando pueden) van aparte
+const citasOf = d => D.citas.filter(c => c.fecha === d && c.hora).sort((a, b) => a.hora.localeCompare(b.hora));
+const sinHoraOf = d => D.citas.filter(c => c.fecha === d && !c.hora).sort((a, b) => (a.creada || '').localeCompare(b.creada || ''));
 function agendaHTML() {
   const t = today(), days = [];
   for (let i = -7; i <= 60; i++) days.push(addDays(t, i));
-  const d = V.day, tu = turnsOf(d), cs = citasOf(d);
-  const pf = V.prefill ? `<div class="pfbar"><span>Elige un hueco libre para la cita de <b>${esc(V.prefill.nombre)}</b></span><button class="btn sm" id="pfx">Cancelar</button></div>` : '';
+  const d = V.day, tu = turnsOf(d), cs = citasOf(d), sh = sinHoraOf(d);
+  const pf = V.prefill ? `<div class="pfbar"><span>Elige un hueco libre o «Sin hora» para la cita de <b>${esc(V.prefill.nombre)}</b></span><button class="btn sm" id="pfx">Cancelar</button></div>` : '';
+  const shc = tu.length || sh.length ? `<section class="card sinh"><h2>Sin hora <span class="muted" style="font-weight:500;font-size:14px">· se pasan cuando pueden</span></h2>
+    ${sh.length ? `<ul class="slots">${sh.map(c => citaRow(c)).join('')}</ul>` : ''}
+    ${tu.length ? `<button class="btn full" id="nosh" style="margin-top:${sh.length ? 8 : 0}px">+ Cita sin hora</button>` : ''}</section>` : '';
   return `${pf}<div class="days" id="days">${days.map(x => {
-    const n = citasOf(x).length, dt = parse(x);
-    return `<button class="day ${x === d ? 'on' : ''} ${x === t ? 'today' : ''} ${turnsOf(x).length ? '' : 'closed'}" data-d="${x}"><div class="w">${DOW[dt.getDay()].slice(0, 3)}</div><div class="n">${dt.getDate()}</div><div class="c">${n ? n + (n === 1 ? ' cita' : ' citas') : ''}</div></button>`;
+    const n = D.citas.filter(c => c.fecha === x).length, dt = parse(x), op = turnsOf(x).length;
+    return `<button class="day ${x === d ? 'on' : ''} ${x === t ? 'today' : ''} ${op ? '' : 'closed'}" data-d="${x}"><div class="w">${DOW[dt.getDay()].slice(0, 3)}</div><div class="n">${dt.getDate()}</div><div class="c">${n ? n + (n === 1 ? ' cita' : ' citas') : op ? '' : 'Cerrado'}</div></button>`;
   }).join('')}</div>
   <div class="dayhead"><h2>${cap(longDate(d))}${d === t ? ' · hoy' : ''}</h2>
     ${Object.entries(TURNOS).map(([k, [l]]) => `<button class="turn ${tu.includes(k) ? 'on' : ''}" data-tu="${k}" aria-pressed="${tu.includes(k)}">${l}</button>`).join('')}
+    <button class="turn cerr ${tu.length ? '' : 'on'}" id="cerrar" aria-pressed="${!tu.length}">Cerrado</button>
     ${d !== t ? '<button class="btn sm" id="gotoday">Hoy</button>' : ''}</div>
-  ${tu.length || cs.length ? slotsHTML(d, tu, cs) : `<div class="card closedbox"><p>Este día está cerrado. Ábrelo con un toque:</p>
+  ${tu.length || cs.length ? slotsHTML(d, tu, cs, shc) : shc + `<div class="card closedbox"><p><b>Cerrado.</b> Este día no se pueden dar citas. Si quieres abrirlo:</p>
     <div class="row" style="justify-content:center"><button class="btn pri" data-open="m">Mañana 9–15</button><button class="btn pri" data-open="t">Tarde 15–22</button><button class="btn" data-open="mt">Todo el día</button></div></div>`}
   <p class="note" style="margin-top:12px">Toca una hora libre, escribe y guarda. Para vincular la cita con una ficha, tócala después.</p>`;
 }
-function slotsHTML(d, tu, cs) {
+function slotsHTML(d, tu, cs, extra = '') {
   // Arriba, los huecos libres de un vistazo; debajo (o a la derecha en pantalla ancha), las citas ya dadas
   const busyAt = m => cs.some(c => toMin(c.hora) <= m && toMin(c.hora) + c.dur > m);
   const turns = ['m', 't'].filter(k => tu.includes(k));
@@ -653,11 +659,12 @@ function slotsHTML(d, tu, cs) {
   const out = cs.filter(c => !turns.some(k => inT(c, k)));
   const booked = cs.length ? `<ul class="slots">${turns.map(k => { const l = cs.filter(c => inT(c, k)); return l.length ? `<li class="sh">${TURNOS[k][0]}</li>` + l.map(c => citaRow(c)).join('') : ''; }).join('')}
       ${out.length ? '<li class="sh">Fuera de turno</li>' + out.map(c => citaRow(c, true)).join('') : ''}</ul>` : '<p class="muted card">Todavía no hay citas este día.</p>';
-  return `<div class="daygrid"><section class="card freec"><h2>Huecos libres</h2>${free || '<p class="muted">No hay turnos abiertos.</p>'}</section>
+  return `<div class="daygrid"><div><section class="card freec"><h2>Huecos libres</h2>${free || '<p class="muted">Día cerrado: no se pueden dar citas.</p>'}</section>${extra}</div>
     <section><h2 class="bh">Citas dadas · ${cs.length}</h2>${booked}</section></div>`;
 }
 function citaRow(c, out) {
   const p = c.pacienteId && pat(c.pacienteId);
+  if (!c.hora) return `<li class="slot busy nh" data-c="${c.id}"><span class="x" style="padding-left:14px"><b>${esc(c.texto)}</b><span class="lk ${p ? 'ok' : ''}">${p ? `✓ Ficha: P${p.num} ${esc(p.nombre)}` : 'Sin vincular a ficha'}</span></span></li>`;
   return `<li class="slot busy ${c.dur > 20 ? 'long' : ''} ${out ? 'out' : ''}" data-c="${c.id}"><span class="t">${c.hora}</span>
     <span class="x"><b>${esc(c.texto)}</b><span class="lk ${p ? 'ok' : ''}">${p ? `✓ Ficha: P${p.num} ${esc(p.nombre)}` : 'Sin vincular a ficha'}</span></span>
     ${c.dur > 20 ? `<span class="du">${c.hora}–${toHM(toMin(c.hora) + c.dur)}</span>` : ''}</li>`;
@@ -685,15 +692,22 @@ function bindAgenda() {
   $$('[data-c]').forEach(li => li.onclick = () => editCita(li.dataset.c));
   $('#wkbtn').onclick = weekDlg;
   const px = $('#pfx'); if (px) px.onclick = () => { V.prefill = null; keepScroll(render); };
+  const ns = $('#nosh'); if (ns) ns.onclick = () => newCita(V.day, '');
+  $('#cerrar').onclick = () => {
+    const n = D.citas.filter(c => c.fecha === V.day).length;
+    if (!turnsOf(V.day).length) return;
+    const go = () => { D.dias[V.day] = []; save(); keepScroll(render); toast('Día cerrado: no se pueden dar citas'); };
+    if (n) ask(`Este día ya tiene <b>${n} ${n === 1 ? 'cita' : 'citas'}</b>. Si lo cierras, las citas se quedan (no se borran) pero no se podrán dar más. ¿Cerrarlo?`, 'Cerrar el día', go); else go();
+  };
 }
 function keepScroll(fn) { const y = scrollY; fn(); scrollTo(0, y); }
 function durSeg(max, cur) { return `<div class="seg" id="dur">${[20, 40, 60].map(n => `<button type="button" data-n="${n}" class="${n === cur ? 'on' : ''}" ${n > max ? 'disabled' : ''}>${n} min</button>`).join('')}</div>`; }
 function newCita(d, hm) {
-  const max = freeFrom(d, hm);
+  const max = hm ? freeFrom(d, hm) : 20;
   let dur = 20;
-  dlg(`<h2>${hm} · ${longDate(d)}</h2>
+  dlg(`<h2>${hm || 'Sin hora'} · ${longDate(d)}</h2>${hm ? '' : '<p class="muted" style="font-size:14px;margin-bottom:8px">Para quien se pasa cuando puede. Ocupa un hueco cuando llegue.</p>'}
     <form id="cf"><input id="ct" type="text" placeholder="Nombre, P975 o teléfono" autocomplete="off" enterkeyhint="done" style="font-size:18px;min-height:54px">
-    <label class="f">Duración</label>${durSeg(max, dur)}
+    ${hm ? `<label class="f">Duración</label>${durSeg(max, dur)}` : ''}
     <div class="acts"><button class="btn" type="button" data-x>Cancelar</button><button class="btn pri" type="submit" style="flex:1;min-height:52px;font-size:17px">Guardar cita</button></div></form>`, dl => {
     const ct = dl.querySelector('#ct'); if (V.prefill) ct.value = V.prefill.texto; setTimeout(() => ct.focus(), 30);
     dl.querySelectorAll('#dur button').forEach(b => b.onclick = () => { dur = +b.dataset.n; dl.querySelectorAll('#dur button').forEach(x => x.classList.toggle('on', x === b)); });
@@ -702,7 +716,7 @@ function newCita(d, hm) {
       const texto = ct.value.trim(); if (!texto) { ct.focus(); return; }
       const c = { id: uid(), fecha: d, hora: hm, dur, texto, pacienteId: null, creada: new Date().toISOString() };
       autoLink(c); D.citas.push(c); V.prefill = null; save(); dl.close(); keepScroll(render);
-      toast(`Cita guardada · ${hm}`, () => { D.citas = D.citas.filter(x => x !== c); save(); keepScroll(render); });
+      toast(`Cita guardada · ${hm || 'sin hora'}`, () => { D.citas = D.citas.filter(x => x !== c); save(); keepScroll(render); });
     };
   }, true);
 }
@@ -720,10 +734,10 @@ function suggest(texto) {
 function editCita(id) {
   const c = D.citas.find(x => x.id === id);
   let dur = c.dur, link = c.pacienteId;
-  const max = freeFrom(c.fecha, c.hora, c.id);
-  dlg(`<h2>${c.hora} · ${longDate(c.fecha)}</h2>
+  const max = c.hora ? freeFrom(c.fecha, c.hora, c.id) : 20;
+  dlg(`<h2>${c.hora || 'Sin hora'} · ${longDate(c.fecha)}</h2>
     <label class="f" for="et">Cita</label><input id="et" type="text" value="${esc(c.texto)}" autocomplete="off">
-    <label class="f">Duración</label>${durSeg(max, dur)}
+    ${c.hora ? `<label class="f">Duración</label>${durSeg(max, dur)}` : ''}
     <label class="f">Ficha del paciente</label><div id="lk"></div>
     <div class="acts"><button class="btn del" id="cdel">Borrar cita</button><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="cok">Guardar</button></div>`, dl => {
     const paintLink = () => {
@@ -766,8 +780,8 @@ function weekDlg() {
     <div class="wk" id="wk"></div>
     <div class="acts"><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="wok">Guardar</button></div>`, d => {
     const paint = () => {
-      d.querySelector('#wk').innerHTML = order.map(i => `<span>${DOW[i]}</span>${['m', 't'].map(k => `<button class="turn ${(s[i] || []).includes(k) ? 'on' : ''}" data-i="${i}" data-k="${k}">${TURNOS[k][0]}</button>`).join('')}`).join('');
-      d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const i = b.dataset.i, k = b.dataset.k, c = s[i] || []; s[i] = c.includes(k) ? c.filter(x => x !== k) : ['m', 't'].filter(x => x === k || c.includes(x)); paint(); });
+      d.querySelector('#wk').innerHTML = order.map(i => `<span>${DOW[i]}</span>${['m', 't'].map(k => `<button class="turn ${(s[i] || []).includes(k) ? 'on' : ''}" data-i="${i}" data-k="${k}">${TURNOS[k][0]}</button>`).join('')}<button class="turn cerr ${(s[i] || []).length ? '' : 'on'}" data-i="${i}" data-k="x">Cerrado</button>`).join('');
+      d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const i = b.dataset.i, k = b.dataset.k, c = s[i] || []; s[i] = k === 'x' ? [] : c.includes(k) ? c.filter(x => x !== k) : ['m', 't'].filter(x => x === k || c.includes(x)); paint(); });
     };
     paint();
     d.querySelector('#wok').onclick = () => { D.semana = s; save(); d.close(); keepScroll(render); toast('Semana tipo guardada'); };
