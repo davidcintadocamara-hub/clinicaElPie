@@ -246,3 +246,4 @@ dialog .acts{display:flex;gap:8px;flex-wrap:wrap;margin:16px -18px 0;padding:12p
   #print .pf{margin-top:20px;color:#666;font-size:10pt}
 }
 a.btn{color:inherit;text-decoration:none}
+.cl .otx{flex:1;font-weight:700;padding:8px 10px!important}

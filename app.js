@@ -1,4 +1,4 @@
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -91,7 +91,7 @@ function sample(d0) {
   ps[2].marcas.push({ id: uid(), tipo: 'papiloma', x: 100, y: 330, zona: 'Talón pie izq.', fecha: addDays(t, -30), resuelta: null });
   ps[1].visitas.push({ id: uid(), fecha: addDays(t, -1), motivos: ['quiropodia'], tratamiento: '', cobros: { quiropodia: 27 } });
   ps[4].visitas.push({ id: uid(), fecha: addDays(t, -1), motivos: ['revision'], tratamiento: 'Revisión de heloma.', cobros: { revision: 15 } });
-  ps[6].visitas.push({ id: uid(), fecha: addDays(t, -3), motivos: ['quiropodia', 'otra'], tratamiento: 'Plantillas: toma de molde.', cobros: { quiropodia: 27, otra: 60 } });
+  ps[6].visitas.push({ id: uid(), fecha: addDays(t, -3), motivos: ['quiropodia', 'otra'], tratamiento: 'Toma de molde.', cobros: { quiropodia: 27, otra: 60 }, otra: 'Plantillas' });
   a.marcas.push({ id: uid(), tipo: 'papiloma', x: 290, y: 330, zona: 'Talón pie dcho.', fecha: addDays(t, -84), resuelta: addDays(t, -14) });
   a.marcas.push({ id: uid(), tipo: 'papiloma', x: 318, y: 306, zona: 'Talón pie dcho.', fecha: addDays(t, -42), resuelta: null });
   a.marcas.push({ id: uid(), tipo: 'una', x: 170, y: 52, zona: 'Uña 1er dedo pie izq.', fecha: addDays(t, -14), resuelta: null });
@@ -311,6 +311,8 @@ function openPat2(id) {
 /* ======= PACIENTES: ficha ======= */
 const MOTIVOS = [['quiropodia', 'Quiropodia'], ['exploracion', 'Exploración'], ['revision', 'Revisión'], ['cirugia', 'Cirugía'], ['otra', 'Otra']];
 const motName = k => (MOTIVOS.find(m => m[0] === k) || [, k])[1];
+// «Otra» puede llevar escrito qué ha sido (silicona, plantilla…)
+const conName = (k, v) => k === 'otra' && v && v.otra ? cap(v.otra) : motName(k);
 function fichaHTML() {
   const p = pat(V.pid);
   setTop(p.nombre, `${p.anio ? ageOf(p.anio) + ' años · ' : ''}P${p.num} · ${esc(p.tel || 'sin teléfono')}`, `<button id="edit">Editar</button>`, true);
@@ -390,7 +392,7 @@ const visitTotal = v => r2(Object.values(v.cobros || {}).reduce((s, n) => s + (n
 const papOf = (p, v) => (v && v.papId && (p.paps || []).find(x => x.id === v.papId)) || papOpen(p);
 function cobroHTML(p, v) {
   const pp = papOf(p, v), cob = v.cobros || {};
-  const lines = v.motivos.map(k => `<div class="cl"><label for="co-${k}">${motName(k)}</label><span class="eu"><input id="co-${k}" data-co="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${numTxt(cob[k])}">€</span></div>`);
+  const lines = v.motivos.map(k => `<div class="cl">${k === 'otra' ? `<input id="co-otra" class="otx" type="text" autocomplete="off" placeholder="Otra: ¿qué ha sido?" value="${esc(v.otra || '')}" aria-label="Qué ha sido">` : `<label for="co-${k}">${motName(k)}</label>`}<span class="eu"><input id="co-${k}" data-co="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${numTxt(cob[k])}">€</span></div>`);
   if (pp) {
     const left = r2(Math.max(0, pp.total - papPaid(p, pp) + (v.papId === pp.id ? v.pagoPap || 0 : 0)));
     lines.push(`<div class="cl pap"><label for="co-pap">Papilomas <span class="muted" id="papleft" data-left="${left}">· quedan ${eur(r2(Math.max(0, left - (v.papId === pp.id ? v.pagoPap || 0 : 0))))}</span></label><span class="eu"><input id="co-pap" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${v.papId === pp.id ? numTxt(v.pagoPap) : ''}">€</span></div>`);
@@ -445,7 +447,7 @@ function histHTML(p) {
   return `<ul class="hist">${vs.map(v => {
     const mk = p.marcas.filter(m => m.fecha === v.fecha);
     const tot = visitTotal(v);
-    return `<li data-v="${v.id}"><span class="d">${fmt(v.fecha)}</span> · <span class="m">${v.motivos.map(motName).join(', ') || (v.pagoPap ? 'Papilomas' : 'Sin motivo')}</span>${tot ? ` <span class="hm">${eur(tot)}${v.pagoPap ? ` <small>(papilomas ${eur(v.pagoPap)})</small>` : ''}</span>` : ''}
+    return `<li data-v="${v.id}"><span class="d">${fmt(v.fecha)}</span> · <span class="m">${v.motivos.map(k => conName(k, v)).join(', ') || (v.pagoPap ? 'Papilomas' : 'Sin motivo')}</span>${tot ? ` <span class="hm">${eur(tot)}${v.pagoPap ? ` <small>(papilomas ${eur(v.pagoPap)})</small>` : ''}</span>` : ''}
       ${v.tratamiento ? `<p>${esc(v.tratamiento)}</p>` : ''}
       ${mk.length ? `<div class="mks">${mk.map(m => `<span>${icon(typ(m.tipo).forma, typ(m.tipo).color)} ${esc(typ(m.tipo).nombre)}, ${esc(m.zona)}</span>`).join('')}</div>` : ''}</li>`;
   }).join('')}</ul>`;
@@ -477,7 +479,8 @@ function saveVisit() {
     $('#saved').textContent = ''; paintTotals(p, { motivos, cobros, pagoPap: null }); return;
   }
   if (!v) { v = { id: uid(), fecha: today() }; p.visitas.push(v); V.visitId = v.id; }
-  Object.assign(v, { motivos, tratamiento, cobros, pagoPap: pago, papId }); save();
+  const oi = $('#co-otra'), otra = motivos.includes('otra') ? (oi ? oi.value.trim() : v.otra || '') : '';
+  Object.assign(v, { motivos, tratamiento, cobros, pagoPap: pago, papId, otra }); save();
   $('#saved').textContent = 'Guardada ✓';
   paintTotals(p, v);
 }
@@ -551,7 +554,7 @@ function typeDlg(done) {
 }
 function editVisit(id) {
   const p = pat(V.pid), v = p.visitas.find(x => x.id === id);
-  let mot = [...v.motivos]; const cob = { ...(v.cobros || {}) };
+  let mot = [...v.motivos], otra = v.otra || ''; const cob = { ...(v.cobros || {}) };
   const pap = (p.paps || []).find(x => x.id === v.papId) || papOpen(p);
   dlg(`<h2>Visita del ${fmt(v.fecha)}</h2><label class="f" for="vf">Fecha</label><input id="vf" type="date" value="${v.fecha}">
     <label class="f">Motivo</label><div class="motivos" id="vm"></div>
@@ -562,14 +565,15 @@ function editVisit(id) {
     const keep = () => d.querySelectorAll('[data-vc]').forEach(i => cob[i.dataset.vc] = money(i.value));
     const paint = () => {
       d.querySelector('#vm').innerHTML = MOTIVOS.map(([k, l]) => `<button class="mot ${mot.includes(k) ? 'on' : ''}" data-m="${k}"><i></i>${l}</button>`).join('');
-      d.querySelector('#vc').innerHTML = mot.length ? mot.map(k => `<div class="cl"><label for="vc-${k}">${motName(k)}</label><span class="eu"><input id="vc-${k}" data-vc="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${numTxt(cob[k])}">€</span></div>`).join('') : '<p class="muted" style="font-size:14px">Sin motivo marcado.</p>';
+      const ot = d.querySelector('#vo'); if (ot) otra = ot.value;
+      d.querySelector('#vc').innerHTML = mot.length ? mot.map(k => `<div class="cl">${k === 'otra' ? `<input id="vo" class="otx" type="text" autocomplete="off" placeholder="Otra: ¿qué ha sido?" value="${esc(otra)}">` : `<label for="vc-${k}">${motName(k)}</label>`}<span class="eu"><input id="vc-${k}" data-vc="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${numTxt(cob[k])}">€</span></div>`).join('') : '<p class="muted" style="font-size:14px">Sin motivo marcado.</p>';
       d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { keep(); const k = b.dataset.m; if (mot.includes(k)) mot = mot.filter(x => x !== k); else { mot = [...mot, k]; if (cob[k] == null) cob[k] = tarifa(k); } paint(); });
     };
     paint();
     d.querySelector('#vok').onclick = () => {
-      keep(); const cobros = {}; mot.forEach(k => { if (cob[k] != null) cobros[k] = cob[k]; });
+      keep(); const vo = d.querySelector('#vo'); if (vo) otra = vo.value; const cobros = {}; mot.forEach(k => { if (cob[k] != null) cobros[k] = cob[k]; });
       const vp = d.querySelector('#vp'), pago = vp ? money(vp.value) : v.pagoPap;
-      Object.assign(v, { fecha: d.querySelector('#vf').value || v.fecha, motivos: mot, tratamiento: d.querySelector('#vt').value, cobros, pagoPap: pago, papId: pago != null && pap ? pap.id : null });
+      Object.assign(v, { fecha: d.querySelector('#vf').value || v.fecha, motivos: mot, tratamiento: d.querySelector('#vt').value, cobros, otra: mot.includes('otra') ? otra.trim() : '', pagoPap: pago, papId: pago != null && pap ? pap.id : null });
       save(); d.close(); refreshFicha(); toast('Visita guardada');
     };
     d.querySelector('#vdel').onclick = () => { d.close(); ask(`¿Borrar la visita del ${fmt(v.fecha)}?`, 'Borrar', () => { p.visitas = p.visitas.filter(x => x !== v); save(); refreshFicha(); }); };
@@ -783,7 +787,7 @@ function cajaRows(a, b) {
   const rows = [];
   D.pacientes.forEach(p => p.visitas.forEach(v => {
     if (v.fecha < a || v.fecha > b) return;
-    Object.entries(v.cobros || {}).forEach(([k, n]) => { if (n) rows.push({ fecha: v.fecha, p, vid: v.id, concepto: motName(k), importe: n }); });
+    Object.entries(v.cobros || {}).forEach(([k, n]) => { if (n) rows.push({ fecha: v.fecha, p, vid: v.id, concepto: conName(k, v), importe: n }); });
     if (v.pagoPap) rows.push({ fecha: v.fecha, p, vid: v.id, concepto: 'Papilomas', importe: v.pagoPap });
   }));
   return rows.sort((x, y) => x.fecha.localeCompare(y.fecha) || x.p.nombre.localeCompare(y.p.nombre));
