@@ -1,6 +1,6 @@
 # Notas del proyecto: app de la clínica podológica
 
-Versión cerrada a 15/12/2026: **1.2.2**.
+Versión cerrada a 15/12/2026: **1.2.3**.
 
 ## Dónde está todo
 - **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
@@ -31,6 +31,7 @@ Versión cerrada a 15/12/2026: **1.2.2**.
 - **Papilomas:** un único tratamiento por paciente (no por papiloma). David pone el precio total al empezar; en cada visita apunta lo que paga el paciente y la app calcula lo que queda. Cada papiloma se puede marcar como resuelto sin afectar al dinero. «Curado» cierra el tratamiento y pone en gris los que queden; lo que falte por pagar sigue como pendiente.
 - «Papilomas en curso»: lista ordenada por días sin venir (rojo a partir de 21 días), con Llamar y Dar cita.
 - **Caja:** día, semana (lunes a domingo) y mes. Excel (hojas Resumen y Detalle) e informe PDF con gráficos. En el móvil el PDF se abre con el menú de compartir.
+- Siempre en **modo claro** (no sigue el modo oscuro del móvil).
 - Descartado por ahora: copias diarias extra en Drive, recordatorio de copia en USB, clave de recuperación impresa.
 
 ## Historial de versiones
@@ -39,6 +40,7 @@ Versión cerrada a 15/12/2026: **1.2.2**.
 - **1.2.0**: zonas entre los dedos, cobro de hoy, tratamiento de papilomas, «Papilomas en curso», pestaña Caja con Excel, precios configurables.
 - **1.2.1**: «Otra» con texto libre (sale así en historial y caja).
 - **1.2.2**: informe PDF de verdad y con diseño (antes el botón no hacía nada en el iPhone).
+- **1.2.3**: la app se ve siempre en modo claro, aunque el móvil esté en modo oscuro.
 
 ## Pendiente de comprobar
 - El informe PDF en un iPhone real (en la app instalada): probado solo en un móvil simulado.
