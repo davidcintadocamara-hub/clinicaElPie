@@ -177,3 +177,72 @@ dialog .acts{display:flex;gap:8px;flex-wrap:wrap;margin:16px -18px 0;padding:12p
 .gbtn{min-height:54px;font-size:18px}
 .menu{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .menu .btn{justify-content:flex-start}
+/* entre los dedos */
+.feet .z.ig{fill:color-mix(in srgb,var(--skin) 70%,var(--skinb));stroke-width:1}
+/* cobro y papilomas */
+.cl{display:flex;align-items:center;gap:10px;min-height:50px;border-top:1px solid var(--line);padding:4px 0}
+.cl:first-of-type{border-top:0}
+.cl label{flex:1;font-weight:700}
+.eu{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.eu input{width:96px!important;text-align:right;font-size:18px!important;font-weight:700;font-variant-numeric:tabular-nums;padding:8px 10px!important}
+.eu.big input{width:140px!important;font-size:22px!important}
+.ctot{display:flex;justify-content:space-between;align-items:center;border-top:2px solid var(--ink);margin-top:6px;padding-top:8px;font-size:18px}
+.ctot b{font-size:22px;font-variant-numeric:tabular-nums}
+.papsum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.papsum b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.papsum small{color:var(--ink2);font-size:13px}
+.papsum .left b{color:var(--red)}
+.papsum .ok b{color:var(--lime)}
+.bar{display:block;height:10px;border-radius:99px;background:var(--blue2);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--lime);border-radius:99px}
+.hist .hm{font-weight:800;color:var(--blue);white-space:nowrap}
+:root[data-theme=dark] .hist .hm{color:#9db3ff}
+.hist .hm small{font-weight:600;color:var(--ink2)}
+/* listado: segmento y papilomas en curso */
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.seg2 button{min-height:46px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-weight:800;cursor:pointer;font-size:15px}
+.seg2 button.on{border-color:var(--blue);background:var(--blue);color:#fff}
+.paplist li{display:block}
+.paplist .pacts{display:flex;gap:8px;justify-content:flex-end;padding:0 14px 12px}
+.paplist .pacts .btn{min-width:110px;text-decoration:none}
+.dpill{flex:none;font-size:13px;font-weight:800;border-radius:99px;padding:3px 10px;background:var(--lime2);color:var(--ink)}
+.dpill.late{background:var(--red2);color:var(--red)}
+.pfbar{display:flex;gap:10px;align-items:center;background:var(--lime2);border:2px solid var(--lime);border-radius:14px;padding:8px 12px;margin-bottom:10px}
+.pfbar span{flex:1}
+/* caja */
+.tabs{grid-template-columns:1fr 1fr 1fr}
+.cseg{margin-bottom:10px}
+.cnav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.cnav h2{flex:1;text-align:center;font-size:19px;font-weight:800}
+.cnav .btn{font-size:24px;min-width:52px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:0 10px}
+.kpis .card{text-align:center}
+.kpis small{display:block;color:var(--ink2);font-size:13px;font-weight:600}
+.kpis b{display:block;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.kpis b.red{color:var(--red)}
+.cbar{display:grid;grid-template-columns:minmax(90px,auto) 1fr auto;gap:10px;align-items:center;min-height:36px}
+.cbar .bar{margin:0}
+.cbar b{font-variant-numeric:tabular-nums}
+.cdet{list-style:none;margin:0;padding:0}
+.cdet li{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0;cursor:pointer}
+.cdet li:first-child{border-top:0}
+.cdet .d{font-weight:800;width:48px;flex:none}
+.cdet .x{flex:1}
+.cdet b:last-child{font-variant-numeric:tabular-nums}
+#print{display:none}
+@media print{
+  body.printing>*:not(#print){display:none!important}
+  body.printing #print{display:block;color:#000;background:#fff;font-size:12pt}
+  body.printing{background:#fff}
+  #print .ph{display:flex;gap:14px;align-items:center;margin-bottom:16px}
+  #print .ph svg{width:56px;height:56px}
+  #print h1{font-size:20pt}
+  #print h2{font-size:13pt;margin:16px 0 6px}
+  #print table{width:100%;border-collapse:collapse}
+  #print td{border-bottom:1px solid #ccc;padding:5px 4px}
+  #print td:last-child{text-align:right;white-space:nowrap}
+  #print tr.t td,#print tr.hd td{font-weight:800;border-bottom:2px solid #000}
+  #print .sum td{font-size:13pt}
+  #print .pf{margin-top:20px;color:#666;font-size:10pt}
+}
+a.btn{color:inherit;text-decoration:none}

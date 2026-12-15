@@ -1,4 +1,4 @@
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -20,6 +20,11 @@ const digits = s => String(s || '').replace(/\D/g, '');
 const ageOf = y => y ? new Date().getFullYear() - Number(y) : null;
 const toMin = h => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
 const toHM = m => p2(Math.floor(m / 60)) + ':' + p2(m % 60);
+const r2 = n => Math.round(n * 100) / 100;
+const eur = n => r2(n || 0).toLocaleString('es-ES', { minimumFractionDigits: r2(n || 0) % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
+const money = s => { const t = String(s ?? '').trim().replace(/\s|€/g, '').replace(',', '.'); if (!t) return null; const n = Number(t); return isFinite(n) && n >= 0 ? r2(n) : null; };
+const numTxt = n => n == null ? '' : String(n).replace('.', ',');
+const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
 
 /* ======= logo (cruz verde en contorno, pie azul y línea de pulso) ======= */
 const LOGO = `<path d="M32,6H44V18H56V30H44V42H32V30H20V18H32Z" fill="none" stroke="#79c21f" stroke-width="3.4" stroke-linejoin="round"/>
@@ -76,18 +81,26 @@ function sample(d0) {
     P(882, 'Jorge Castillo Núñez', 2008, '555 246 372', '', 'Deportista (fútbol)', ''),
     P(1041, 'Antonia Lama Herrera', 1975, '555 262 169', 'Yodo', 'Hipotiroidismo', 'Eutirox 75')];
   const a = ps[0];
-  a.visitas.push({ id: uid(), fecha: addDays(t, -84), motivos: ['exploracion'], tratamiento: 'Papiloma en talón derecho. Primera sesión de crioterapia.' });
-  a.visitas.push({ id: uid(), fecha: addDays(t, -42), motivos: ['revision', 'quiropodia'], tratamiento: 'Papiloma reducido. Segunda crioterapia. Quiropodia general.' });
-  a.visitas.push({ id: uid(), fecha: addDays(t, -14), motivos: ['revision'], tratamiento: 'Uña clavada en 1er dedo izquierdo. Espiculotomía.' });
+  const pa = { id: uid(), inicio: addDays(t, -84), total: 120, cerrado: null }; a.paps = [pa];
+  a.visitas.push({ id: uid(), fecha: addDays(t, -84), motivos: ['exploracion'], tratamiento: 'Papiloma en talón derecho. Primera sesión de crioterapia.', cobros: {}, pagoPap: 30, papId: pa.id });
+  a.visitas.push({ id: uid(), fecha: addDays(t, -42), motivos: ['revision', 'quiropodia'], tratamiento: 'Papiloma reducido. Segunda crioterapia. Quiropodia general.', cobros: { revision: 15, quiropodia: 27 }, pagoPap: 30, papId: pa.id });
+  a.visitas.push({ id: uid(), fecha: addDays(t, -14), motivos: ['revision'], tratamiento: 'Uña clavada en 1er dedo izquierdo. Espiculotomía.', cobros: { revision: 15 }, pagoPap: 20, papId: pa.id });
+  const pd = { id: uid(), inicio: addDays(t, -30), total: 90, cerrado: null }; ps[2].paps = [pd];
+  ps[2].visitas.push({ id: uid(), fecha: addDays(t, -30), motivos: ['exploracion'], tratamiento: 'Tres papilomas en planta izquierda. Primera sesión.', cobros: {}, pagoPap: 25, papId: pd.id });
+  ps[2].marcas.push({ id: uid(), tipo: 'papiloma', x: 70, y: 170, zona: '5ª cabeza metatarsal pie izq.', fecha: addDays(t, -30), resuelta: null });
+  ps[2].marcas.push({ id: uid(), tipo: 'papiloma', x: 100, y: 330, zona: 'Talón pie izq.', fecha: addDays(t, -30), resuelta: null });
+  ps[1].visitas.push({ id: uid(), fecha: addDays(t, -1), motivos: ['quiropodia'], tratamiento: '', cobros: { quiropodia: 27 } });
+  ps[4].visitas.push({ id: uid(), fecha: addDays(t, -1), motivos: ['revision'], tratamiento: 'Revisión de heloma.', cobros: { revision: 15 } });
+  ps[6].visitas.push({ id: uid(), fecha: addDays(t, -3), motivos: ['quiropodia', 'otra'], tratamiento: 'Plantillas: toma de molde.', cobros: { quiropodia: 27, otra: 60 } });
   a.marcas.push({ id: uid(), tipo: 'papiloma', x: 290, y: 330, zona: 'Talón pie dcho.', fecha: addDays(t, -84), resuelta: addDays(t, -14) });
   a.marcas.push({ id: uid(), tipo: 'papiloma', x: 318, y: 306, zona: 'Talón pie dcho.', fecha: addDays(t, -42), resuelta: null });
   a.marcas.push({ id: uid(), tipo: 'una', x: 170, y: 52, zona: 'Uña 1er dedo pie izq.', fecha: addDays(t, -14), resuelta: null });
   a.marcas.push({ id: uid(), tipo: 'heloma', x: 62, y: 180, zona: '5ª cabeza metatarsal pie izq.', fecha: addDays(t, -42), resuelta: null });
   a.marcas.push({ id: uid(), tipo: 'heloma', x: 338, y: 180, zona: '5ª cabeza metatarsal pie dcho.', fecha: addDays(t, -42), resuelta: null });
-  ps[5].visitas.push({ id: uid(), fecha: addDays(t, -20), motivos: ['cirugia'], tratamiento: 'Matricectomía parcial 1er dedo derecho. Cura en 7 días.' });
-  ps[5].visitas.push({ id: uid(), fecha: addDays(t, -13), motivos: ['revision'], tratamiento: 'Cura. Buena evolución.' });
+  ps[5].visitas.push({ id: uid(), fecha: addDays(t, -20), motivos: ['cirugia'], tratamiento: 'Matricectomía parcial 1er dedo derecho. Cura en 7 días.', cobros: { cirugia: 180 } });
+  ps[5].visitas.push({ id: uid(), fecha: addDays(t, -13), motivos: ['revision'], tratamiento: 'Cura. Buena evolución.', cobros: { revision: 15 } });
   ps[5].marcas.push({ id: uid(), tipo: 'cirugia', x: 230, y: 52, zona: 'Uña 1er dedo pie dcho.', fecha: addDays(t, -20), resuelta: null });
-  ps[3].visitas.push({ id: uid(), fecha: addDays(t, -30), motivos: ['quiropodia'], tratamiento: '' });
+  ps[3].visitas.push({ id: uid(), fecha: addDays(t, -30), motivos: ['quiropodia'], tratamiento: '', cobros: { quiropodia: 27 } });
   ps[3].marcas.push({ id: uid(), tipo: 'onico', x: 107, y: 68, zona: 'Uña 3er dedo pie izq.', fecha: addDays(t, -30), resuelta: null });
   ps[3].marcas.push({ id: uid(), tipo: 'onico', x: 293, y: 68, zona: 'Uña 3er dedo pie dcho.', fecha: addDays(t, -30), resuelta: null });
   const C = (dd, hora, texto, dur = 20) => ({ id: uid(), prueba: true, fecha: addDays(t, dd), hora, dur, texto, pacienteId: null, creada: new Date().toISOString() });
@@ -156,7 +169,7 @@ const pat = id => D.pacientes.find(p => p.id === id);
 const typ = id => D.legend.find(t => t.id === id) || { nombre: '(borrada)', forma: 'circulo', color: '#888' };
 
 /* ======= estado de pantalla ======= */
-const V = { screen: 'boot', unlocked: false, lastAct: Date.now(), tab: 'age', view: 'list', pid: null, q: '', day: today(), legendOpen: false, visitId: null };
+const V = { screen: 'boot', unlocked: false, lastAct: Date.now(), tab: 'age', view: 'list', pid: null, q: '', day: today(), legendOpen: false, visitId: null, seg: 'all', prefill: null, cajaMode: 'd', cajaRef: today() };
 
 /* ======= avisos y diálogos ======= */
 let tt;
@@ -209,11 +222,14 @@ function render() {
   if (!inApp) { renderGate(); return; }
   $('#tab-pac').classList.toggle('on', V.tab === 'pac');
   $('#tab-age').classList.toggle('on', V.tab === 'age');
+  $('#tab-caja').classList.toggle('on', V.tab === 'caja');
   const m = $('#main');
-  if (V.tab === 'age') { setTop('Agenda', '', `<button id="wkbtn">Semana tipo</button>`); m.innerHTML = agendaHTML(); bindAgenda(); }
+  if (V.tab === 'caja' && !V.unlocked) V.tab = 'age';
+  if (V.tab === 'caja') { setTop('Caja', '', '<button id="lockb">Bloquear</button>'); m.innerHTML = cajaHTML(); bindCaja(); }
+  else if (V.tab === 'age') { setTop('Agenda', '', `<button id="wkbtn">Semana tipo</button>`); m.innerHTML = agendaHTML(); bindAgenda(); }
   else if (V.view === 'ficha' && pat(V.pid)) { m.innerHTML = fichaHTML(); bindFicha(); }
   else if (V.view === 'edit') { m.innerHTML = editHTML(); bindEdit(); }
-  else { V.view = 'list'; setTop('Pacientes', '', V.unlocked ? '<button id="lockb">Bloquear</button>' : ''); m.innerHTML = listHTML(); bindList(); }
+  else { V.view = 'list'; if (!V.unlocked) V.seg = 'all'; setTop('Pacientes', '', V.unlocked ? '<button id="lockb">Bloquear</button>' : ''); m.innerHTML = listHTML(); bindList(); }
 }
 function setTop(t, sub, act, back) {
   $('#topback').hidden = !back; $('#logo').style.display = back ? 'none' : '';
@@ -222,6 +238,7 @@ function setTop(t, sub, act, back) {
 }
 $('#tab-pac').onclick = () => { V.tab = 'pac'; if (V.view === 'edit') V.view = 'list'; render(); scrollTo(0, 0); };
 $('#tab-age').onclick = () => { V.tab = 'age'; render(); scrollTo(0, 0); };
+$('#tab-caja').onclick = () => withPin(() => { V.tab = 'caja'; render(); scrollTo(0, 0); });
 
 /* ======= PACIENTES: listado ======= */
 function matches(p, q) {
@@ -233,9 +250,32 @@ function matches(p, q) {
   return n.split(/\s+/).every(w => name.includes(w));
 }
 function listHTML() {
-  return `<div class="search"><input id="q" type="search" placeholder="Nombre, nº de paciente (P975) o teléfono" value="${esc(V.q)}" autocomplete="off" enterkeyhint="search"></div>
+  const n = papList().length;
+  return `<div class="seg2" role="tablist"><button data-seg="all" class="${V.seg === 'all' ? 'on' : ''}">Todos</button><button data-seg="pap" class="${V.seg === 'pap' ? 'on' : ''}">Papilomas en curso${n ? ' · ' + n : ''}</button></div>
+    ${V.seg === 'pap' ? `<div id="pl">${papRowsHTML()}</div>` : `<div class="search"><input id="q" type="search" placeholder="Nombre, nº de paciente (P975) o teléfono" value="${esc(V.q)}" autocomplete="off" enterkeyhint="search"></div>
     <button class="btn pri full" id="new" style="min-height:50px;margin-bottom:12px">+ Nuevo paciente</button>
-    <div id="pl">${rowsHTML()}</div>`;
+    <div id="pl">${rowsHTML()}</div>`}`;
+}
+/* --- tratamientos de papilomas: uno por paciente, con precio total y pagos en cada visita --- */
+const papOpen = p => (p.paps || []).find(x => !x.cerrado);
+const papVisits = (p, pp) => p.visitas.filter(v => v.papId === pp.id).sort((a, b) => a.fecha.localeCompare(b.fecha));
+const papPaid = (p, pp) => r2(papVisits(p, pp).reduce((s, v) => s + (v.pagoPap || 0), 0));
+const papLeft = (p, pp) => r2(Math.max(0, (pp.total || 0) - papPaid(p, pp)));
+const lastVisit = p => p.visitas.reduce((m, v) => v.fecha > m ? v.fecha : m, '');
+function papList() {
+  return D.pacientes.filter(p => papOpen(p)).map(p => {
+    const pp = papOpen(p), lv = lastVisit(p), ref = lv && lv >= pp.inicio ? lv : pp.inicio;
+    return { p, pp, ref, dias: daysBetween(ref, today()) };
+  }).sort((a, b) => b.dias - a.dias);
+}
+function papRowsHTML() {
+  const l = papList();
+  if (!l.length) return '<p class="empty">Ningún paciente tiene un tratamiento de papilomas abierto. Se empieza desde la ficha.</p>';
+  return `<p class="muted" style="font-size:14px;margin:0 0 8px">Ordenados por los días que llevan sin venir. En rojo, más de 3 semanas.</p>
+    <ul class="plist paplist">${l.map(({ p, pp, dias }) => `<li><button data-p="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><span class="pname">${esc(p.nombre)}</span><br>
+      <span class="pmeta">${papVisits(p, pp).length} ${papVisits(p, pp).length === 1 ? 'sesión' : 'sesiones'} · quedan ${eur(papLeft(p, pp))}</span></span>
+      <span class="dpill ${dias > 21 ? 'late' : ''}">hace ${dias} ${dias === 1 ? 'día' : 'días'}</span></button>
+      <div class="pacts">${p.tel ? `<a class="btn sm" href="tel:${esc(digits(p.tel))}">Llamar</a>` : ''}<button class="btn sm pri" data-cita="${p.id}">Dar cita</button></div></li>`).join('')}</ul>`;
 }
 function rowsHTML() {
   const l = D.pacientes.filter(p => matches(p, V.q)).sort((a, b) => norm(a.nombre).localeCompare(norm(b.nombre)));
@@ -247,10 +287,16 @@ function rowsHTML() {
   }).join('')}</ul>`;
 }
 function bindList() {
+  const lb = $('#lockb'); if (lb) lb.onclick = lockNow;
+  $$('[data-seg]').forEach(b => b.onclick = () => { if (b.dataset.seg === 'pap') withPin(() => { V.seg = 'pap'; render(); }); else { V.seg = 'all'; render(); } });
+  $('#pl').onclick = e => {
+    const c = e.target.closest('[data-cita]');
+    if (c) { const p = pat(c.dataset.cita); V.prefill = { texto: `P${p.num} ${p.nombre}`, nombre: p.nombre }; V.tab = 'age'; render(); scrollTo(0, 0); return; }
+    const b = e.target.closest('[data-p]'); if (b) openPat(b.dataset.p);
+  };
+  if (V.seg === 'pap') return;
   const q = $('#q');
   q.oninput = () => { V.q = q.value; $('#pl').innerHTML = rowsHTML(); };
-  const lb = $('#lockb'); if (lb) lb.onclick = lockNow;
-  $('#pl').onclick = e => { const b = e.target.closest('[data-p]'); if (b) openPat(b.dataset.p); };
   $('#new').onclick = () => withPin(() => { V.view = 'edit'; V.pid = null; render(); });
 }
 function openPat(id) { withPin(() => openPat2(id)); }
@@ -268,7 +314,7 @@ const motName = k => (MOTIVOS.find(m => m[0] === k) || [, k])[1];
 function fichaHTML() {
   const p = pat(V.pid);
   setTop(p.nombre, `${p.anio ? ageOf(p.anio) + ' años · ' : ''}P${p.num} · ${esc(p.tel || 'sin teléfono')}`, `<button id="edit">Editar</button>`, true);
-  const v = p.visitas.find(x => x.id === V.visitId) || { motivos: [], tratamiento: '' };
+  const v = curVisit(p);
   const nxt = D.citas.filter(c => c.pacienteId === p.id && c.fecha >= today()).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora))[0];
   return `<section class="card"><div class="facts">
       ${p.alergias ? `<div class="alg"><b>Alergias</b>${esc(p.alergias)}</div>` : ''}
@@ -282,6 +328,8 @@ function fichaHTML() {
           <h2>Visita · ${fmt(today())} <span class="saved" id="saved">${V.visitId ? 'Guardada ✓' : ''}</span></h2>
           <div class="motivos">${MOTIVOS.map(([k, l]) => `<button class="mot ${v.motivos.includes(k) ? 'on' : ''}" data-m="${k}" aria-pressed="${v.motivos.includes(k)}"><i></i>${l}</button>`).join('')}</div>
         </section>
+        <section class="card" id="cobro">${cobroHTML(p, v)}</section>
+        <section class="card" id="papc">${papHTML(p)}</section>
         <section class="card" id="mapc">${mapHTML(p)}</section>
       </div>
       <div>
@@ -295,7 +343,7 @@ function fichaHTML() {
 }
 /* --- dibujo del pie (rectangular, como el boceto). Coordenadas del pie izquierdo; el derecho es su reflejo --- */
 const W = 400, H = 400;
-const TOES = [{ n: 1, x: 150, w: 36, top: 30 }, { n: 2, x: 122, w: 22, top: 50 }, { n: 3, x: 96, w: 22, top: 54 }, { n: 4, x: 70, w: 22, top: 60 }, { n: 5, x: 44, w: 22, top: 66 }];
+const TOES = [{ n: 1, x: 156, w: 32, top: 30 }, { n: 2, x: 123, w: 20, top: 50 }, { n: 3, x: 90, w: 20, top: 54 }, { n: 4, x: 57, w: 20, top: 60 }, { n: 5, x: 24, w: 20, top: 66 }];
 const TB = 112;
 const ORD = { 1: '1er', 2: '2º', 3: '3er', 4: '4º', 5: '5º' };
 function foot(side) {
@@ -305,14 +353,20 @@ function foot(side) {
     g += `<rect class="z" data-z="dedo" data-n="${t.n}" data-s="${side}" x="${t.x}" y="${t.top}" width="${t.w}" height="${h}" rx="4"/>`;
     g += `<rect class="z nl" data-z="una" data-n="${t.n}" data-s="${side}" x="${t.x + 4}" y="${t.top + 4}" width="${t.w - 8}" height="${h * .42}" rx="3"/>`;
   });
-  g += `<path class="z" data-z="planta" data-s="${side}" d="M40,122 H190 V226 H128 V384 H40 Z" stroke-linejoin="round"/>`;
-  g += `<path class="dl" d="M90,122 V226 M140,122 V226 M40,226 H128 M40,290 H128"/>`;
+  // espacios entre los dedos (zona interdigital), un poco más anchos que el hueco para que se toquen bien
+  for (let i = 0; i < 4; i++) {
+    const a = TOES[i], b = TOES[i + 1], x0 = b.x + b.w - 3, x1 = a.x + 3, y0 = Math.max(a.top, b.top) + 14;
+    g += `<rect class="z ig" data-z="inter" data-n="${a.n}" data-s="${side}" x="${x0}" y="${y0}" width="${x1 - x0}" height="${TB - y0 + 4}" rx="4"/>`;
+  }
+  g += `<path class="z" data-z="planta" data-s="${side}" d="M24,122 H190 V226 H128 V384 H24 Z" stroke-linejoin="round"/>`;
+  g += `<path class="dl" d="M90,122 V226 M140,122 V226 M24,226 H128 M24,290 H128"/>`;
   return side === 'L' ? `<g>${g}</g>` : `<g transform="translate(${W},0) scale(-1,1)">${g}</g>`;
 }
 function zone(z, n, side, lx, ly) {
   const pie = side === 'L' ? 'pie izq.' : 'pie dcho.';
   if (z === 'una') return `Uña ${ORD[n]} dedo ${pie}`;
   if (z === 'dedo') return `${ORD[n]} dedo ${pie}`;
+  if (z === 'inter') return `Entre ${ORD[n]} y ${ORD[+n + 1]} dedo ${pie}`;
   if (ly < 226) return (lx > 140 ? '1ª cabeza metatarsal' : lx < 90 ? '5ª cabeza metatarsal' : 'Metatarsales centrales') + ' ' + pie;
   if (ly < 290) return 'Mediopié ' + pie;
   return 'Talón ' + pie;
@@ -330,12 +384,68 @@ function mapHTML(p) {
       <span class="muted" style="font-size:14px">${p.marcas.filter(m => !m.resuelta).length} activas · ${p.marcas.filter(m => m.resuelta).length} resueltas (en gris)</span></div>
     ${V.legendOpen ? `<div class="leg">${D.legend.map(t => `<span>${icon(t.forma, t.color)}${esc(t.nombre)}</span>`).join('')}<span>${icon('circulo', '#9e9e9e')}Resuelta</span></div>` : ''}`;
 }
+const curVisit = p => p.visitas.find(x => x.id === V.visitId) || { motivos: [], tratamiento: '', cobros: {} };
+const tarifa = k => { const t = (D.tarifas || {})[k]; return t == null ? null : t; };
+const visitTotal = v => r2(Object.values(v.cobros || {}).reduce((s, n) => s + (n || 0), 0) + (v.pagoPap || 0));
+const papOf = (p, v) => (v && v.papId && (p.paps || []).find(x => x.id === v.papId)) || papOpen(p);
+function cobroHTML(p, v) {
+  const pp = papOf(p, v), cob = v.cobros || {};
+  const lines = v.motivos.map(k => `<div class="cl"><label for="co-${k}">${motName(k)}</label><span class="eu"><input id="co-${k}" data-co="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${numTxt(cob[k])}">€</span></div>`);
+  if (pp) {
+    const left = r2(Math.max(0, pp.total - papPaid(p, pp) + (v.papId === pp.id ? v.pagoPap || 0 : 0)));
+    lines.push(`<div class="cl pap"><label for="co-pap">Papilomas <span class="muted" id="papleft" data-left="${left}">· quedan ${eur(r2(Math.max(0, left - (v.papId === pp.id ? v.pagoPap || 0 : 0))))}</span></label><span class="eu"><input id="co-pap" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${v.papId === pp.id ? numTxt(v.pagoPap) : ''}">€</span></div>`);
+  }
+  return `<h2>Cobro de hoy</h2>${lines.length ? lines.join('') + `<div class="ctot"><span>Total</span><b id="ctot">${eur(visitTotal(v))}</b></div>`
+    : '<p class="muted" style="font-size:14px">Marca el motivo de la visita y aparece aquí lo que se cobra. Puedes cambiar cualquier importe.</p>'}`;
+}
+function papHTML(p) {
+  const pp = papOpen(p), old = (p.paps || []).filter(x => x.cerrado);
+  const prev = old.length ? `<p class="muted" style="font-size:14px;margin-top:8px">${old.map(o => `Tratamiento anterior: ${fmt(o.inicio)} → curado el ${fmt(o.cerrado)} · ${eur(o.total)}${papLeft(p, o) ? ` · <b style="color:var(--red)">quedan ${eur(papLeft(p, o))}</b>` : ''}`).join('<br>')}</p>` : '';
+  if (!pp) return `<h2>Papilomas</h2><button class="btn full" id="papnew">+ Empezar tratamiento de papilomas</button>${prev}`;
+  const paid = papPaid(p, pp), left = papLeft(p, pp), vs = papVisits(p, pp), pct = pp.total ? Math.min(100, paid / pp.total * 100) : 0;
+  return `<h2>Tratamiento de papilomas <span class="muted" style="font-weight:500;font-size:14px">desde ${fmt(pp.inicio)}</span></h2>
+    <div class="papsum"><div><b>${eur(paid)}</b><small>pagado</small></div><div><b>${eur(pp.total)}</b><small>precio total</small></div><div class="${left ? 'left' : 'ok'}"><b>${eur(left)}</b><small>quedan</small></div></div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <p class="muted" style="font-size:14px;margin:8px 0">${vs.length ? `${vs.length} ${vs.length === 1 ? 'sesión' : 'sesiones'}: ` + vs.map(v => `${fmt(v.fecha).slice(0, 5)} (${eur(v.pagoPap)})`).join(', ') : 'Todavía sin sesiones pagadas. El pago de cada día se apunta en «Cobro de hoy».'}</p>
+    <div class="row"><button class="btn sm" id="papedit">Cambiar precio</button><span class="sp"></span><button class="btn sm pri" id="papdone">Curado: cerrar tratamiento</button></div>${prev}`;
+}
+function papPriceDlg(p, pp) {
+  dlg(`<h2>${pp ? 'Precio del tratamiento' : 'Tratamiento de papilomas'}</h2><p class="muted" style="font-size:14px">Precio total que le das al paciente para tratar todos sus papilomas. En cada visita apuntas lo que paga.</p>
+    <label class="f" for="ppt">Precio total</label><span class="eu big"><input id="ppt" type="text" inputmode="decimal" autocomplete="off" value="${pp ? numTxt(pp.total) : ''}" placeholder="Ej.: 120">€</span><div class="err" id="ppe"></div>
+    <div class="acts"><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="ppok">${pp ? 'Guardar' : 'Empezar'}</button></div>`, d => {
+    const i = d.querySelector('#ppt'); setTimeout(() => i.focus(), 30);
+    d.querySelector('#ppok').onclick = () => {
+      const n = money(i.value); if (n == null || n <= 0) return d.querySelector('#ppe').textContent = 'Escribe el precio, por ejemplo 120.';
+      if (pp) pp.total = n; else { p.paps = p.paps || []; p.paps.push({ id: uid(), inicio: today(), total: n, cerrado: null }); }
+      d.close(); save(); refreshFicha(); toast(pp ? 'Precio cambiado' : `Tratamiento de papilomas: ${eur(n)}`);
+    };
+  });
+}
+function papClose(p, pp) {
+  const left = papLeft(p, pp), act = p.marcas.filter(m => m.tipo === 'papiloma' && !m.resuelta);
+  ask(`¿Dar por <b>curado</b> el tratamiento de papilomas?${act.length ? ` Los ${act.length} papilomas marcados en el pie pasan a gris.` : ''}${left ? `<br><br>Ojo: quedan <b>${eur(left)}</b> sin pagar. Seguirán apuntados como pendientes.` : ''}`, 'Curado', () => {
+    pp.cerrado = today(); act.forEach(m => m.resuelta = today()); save(); refreshFicha();
+    toast('Tratamiento cerrado', () => { pp.cerrado = null; act.forEach(m => m.resuelta = null); save(); refreshFicha(); });
+  });
+}
+function refreshFicha() {
+  const p = pat(V.pid); if (!p || V.view !== 'ficha' || V.tab !== 'pac') return;
+  $('#cobro').innerHTML = cobroHTML(p, curVisit(p)); $('#papc').innerHTML = papHTML(p); bindCobro(); refreshMap();
+}
+function bindCobro() {
+  const p = pat(V.pid);
+  $$('#cobro input').forEach(i => i.oninput = () => saveVisit());
+  const pn = $('#papnew'); if (pn) pn.onclick = () => papPriceDlg(p);
+  const pe = $('#papedit'); if (pe) pe.onclick = () => papPriceDlg(p, papOpen(p));
+  const pd = $('#papdone'); if (pd) pd.onclick = () => papClose(p, papOpen(p));
+}
 function histHTML(p) {
   const vs = p.visitas.filter(v => v.id !== V.visitId).sort((a, b) => b.fecha.localeCompare(a.fecha));
   if (!vs.length) return '<p class="muted">Aún no hay visitas anteriores.</p>';
   return `<ul class="hist">${vs.map(v => {
     const mk = p.marcas.filter(m => m.fecha === v.fecha);
-    return `<li data-v="${v.id}"><span class="d">${fmt(v.fecha)}</span> · <span class="m">${v.motivos.map(motName).join(', ') || 'Sin motivo'}</span>
+    const tot = visitTotal(v);
+    return `<li data-v="${v.id}"><span class="d">${fmt(v.fecha)}</span> · <span class="m">${v.motivos.map(motName).join(', ') || (v.pagoPap ? 'Papilomas' : 'Sin motivo')}</span>${tot ? ` <span class="hm">${eur(tot)}${v.pagoPap ? ` <small>(papilomas ${eur(v.pagoPap)})</small>` : ''}</span>` : ''}
       ${v.tratamiento ? `<p>${esc(v.tratamiento)}</p>` : ''}
       ${mk.length ? `<div class="mks">${mk.map(m => `<span>${icon(typ(m.tipo).forma, typ(m.tipo).color)} ${esc(typ(m.tipo).nombre)}, ${esc(m.zona)}</span>`).join('')}</div>` : ''}</li>`;
   }).join('')}</ul>`;
@@ -346,23 +456,36 @@ function bindFicha() {
   $('#edit').onclick = () => { V.view = 'edit'; render(); };
   $$('.mot').forEach(b => b.onclick = () => {
     b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on'));
-    saveVisit();
+    saveVisit(); $('#cobro').innerHTML = cobroHTML(p, curVisit(p)); bindCobro();
   });
-  $('#trat').oninput = saveVisit;
+  $('#trat').oninput = () => saveVisit();
+  bindCobro();
   bindMap();
   $('#hist').onclick = e => { const li = e.target.closest('[data-v]'); if (li) editVisit(li.dataset.v); };
 }
 function saveVisit() {
-  const p = pat(V.pid);
+  const p = pat(V.pid), pp = papOf(p, p.visitas.find(x => x.id === V.visitId));
   const motivos = $$('.mot.on').map(b => b.dataset.m), tratamiento = $('#trat').value;
   let v = p.visitas.find(x => x.id === V.visitId);
-  if (!motivos.length && !tratamiento.trim()) {
+  // importes: los escritos se respetan; un motivo recién marcado toma su precio de Tarifas
+  const typed = {}; $$('#cobro [data-co]').forEach(i => typed[i.dataset.co] = money(i.value));
+  const cobros = {}; motivos.forEach(k => { const n = k in typed ? typed[k] : tarifa(k); if (n != null) cobros[k] = n; });
+  const pi = $('#co-pap'), pago = pi ? money(pi.value) : (v && v.papId ? v.pagoPap : null);
+  const papId = pi ? (pago != null ? pp.id : null) : (v ? v.papId || null : null);
+  if (!motivos.length && !tratamiento.trim() && pago == null) {
     if (v) { p.visitas = p.visitas.filter(x => x !== v); V.visitId = null; save(); }
-    $('#saved').textContent = ''; return;
+    $('#saved').textContent = ''; paintTotals(p, { motivos, cobros, pagoPap: null }); return;
   }
   if (!v) { v = { id: uid(), fecha: today() }; p.visitas.push(v); V.visitId = v.id; }
-  Object.assign(v, { motivos, tratamiento }); save();
+  Object.assign(v, { motivos, tratamiento, cobros, pagoPap: pago, papId }); save();
   $('#saved').textContent = 'Guardada ✓';
+  paintTotals(p, v);
+}
+function paintTotals(p, v) {
+  const t = $('#ctot'); if (t) t.textContent = eur(visitTotal(v));
+  const l = $('#papleft'); if (l) l.textContent = '· quedan ' + eur(r2(Math.max(0, Number(l.dataset.left) - (v.pagoPap || 0))));
+  $('#papc').innerHTML = papHTML(p); const pn = $('#papnew'), pe = $('#papedit'), pd = $('#papdone');
+  if (pn) pn.onclick = () => papPriceDlg(p); if (pe) pe.onclick = () => papPriceDlg(p, papOpen(p)); if (pd) pd.onclick = () => papClose(p, papOpen(p));
 }
 function bindMap() {
   const p = pat(V.pid), svg = $('#feet');
@@ -428,15 +551,28 @@ function typeDlg(done) {
 }
 function editVisit(id) {
   const p = pat(V.pid), v = p.visitas.find(x => x.id === id);
-  let mot = [...v.motivos];
+  let mot = [...v.motivos]; const cob = { ...(v.cobros || {}) };
+  const pap = (p.paps || []).find(x => x.id === v.papId) || papOpen(p);
   dlg(`<h2>Visita del ${fmt(v.fecha)}</h2><label class="f" for="vf">Fecha</label><input id="vf" type="date" value="${v.fecha}">
     <label class="f">Motivo</label><div class="motivos" id="vm"></div>
+    <label class="f">Cobro</label><div id="vc"></div>
+    ${pap ? `<div class="cl pap"><label for="vp">Pago de papilomas</label><span class="eu"><input id="vp" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${v.papId ? numTxt(v.pagoPap) : ''}">€</span></div>` : ''}
     <label class="f" for="vt">Tratamiento</label><textarea id="vt" rows="4">${esc(v.tratamiento)}</textarea>
     <div class="acts"><button class="btn del" id="vdel">Borrar visita</button><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="vok">Guardar</button></div>`, d => {
-    const paint = () => { d.querySelector('#vm').innerHTML = MOTIVOS.map(([k, l]) => `<button class="mot ${mot.includes(k) ? 'on' : ''}" data-m="${k}"><i></i>${l}</button>`).join(''); d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mot = mot.includes(b.dataset.m) ? mot.filter(x => x !== b.dataset.m) : [...mot, b.dataset.m]; paint(); }); };
+    const keep = () => d.querySelectorAll('[data-vc]').forEach(i => cob[i.dataset.vc] = money(i.value));
+    const paint = () => {
+      d.querySelector('#vm').innerHTML = MOTIVOS.map(([k, l]) => `<button class="mot ${mot.includes(k) ? 'on' : ''}" data-m="${k}"><i></i>${l}</button>`).join('');
+      d.querySelector('#vc').innerHTML = mot.length ? mot.map(k => `<div class="cl"><label for="vc-${k}">${motName(k)}</label><span class="eu"><input id="vc-${k}" data-vc="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${numTxt(cob[k])}">€</span></div>`).join('') : '<p class="muted" style="font-size:14px">Sin motivo marcado.</p>';
+      d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { keep(); const k = b.dataset.m; if (mot.includes(k)) mot = mot.filter(x => x !== k); else { mot = [...mot, k]; if (cob[k] == null) cob[k] = tarifa(k); } paint(); });
+    };
     paint();
-    d.querySelector('#vok').onclick = () => { Object.assign(v, { fecha: d.querySelector('#vf').value || v.fecha, motivos: mot, tratamiento: d.querySelector('#vt').value }); save(); d.close(); refreshMap(); toast('Visita guardada'); };
-    d.querySelector('#vdel').onclick = () => { d.close(); ask(`¿Borrar la visita del ${fmt(v.fecha)}?`, 'Borrar', () => { p.visitas = p.visitas.filter(x => x !== v); save(); refreshMap(); }); };
+    d.querySelector('#vok').onclick = () => {
+      keep(); const cobros = {}; mot.forEach(k => { if (cob[k] != null) cobros[k] = cob[k]; });
+      const vp = d.querySelector('#vp'), pago = vp ? money(vp.value) : v.pagoPap;
+      Object.assign(v, { fecha: d.querySelector('#vf').value || v.fecha, motivos: mot, tratamiento: d.querySelector('#vt').value, cobros, pagoPap: pago, papId: pago != null && pap ? pap.id : null });
+      save(); d.close(); refreshFicha(); toast('Visita guardada');
+    };
+    d.querySelector('#vdel').onclick = () => { d.close(); ask(`¿Borrar la visita del ${fmt(v.fecha)}?`, 'Borrar', () => { p.visitas = p.visitas.filter(x => x !== v); save(); refreshFicha(); }); };
   });
 }
 
@@ -487,7 +623,8 @@ function agendaHTML() {
   const t = today(), days = [];
   for (let i = -7; i <= 60; i++) days.push(addDays(t, i));
   const d = V.day, tu = turnsOf(d), cs = citasOf(d);
-  return `<div class="days" id="days">${days.map(x => {
+  const pf = V.prefill ? `<div class="pfbar"><span>Elige un hueco libre para la cita de <b>${esc(V.prefill.nombre)}</b></span><button class="btn sm" id="pfx">Cancelar</button></div>` : '';
+  return `${pf}<div class="days" id="days">${days.map(x => {
     const n = citasOf(x).length, dt = parse(x);
     return `<button class="day ${x === d ? 'on' : ''} ${x === t ? 'today' : ''} ${turnsOf(x).length ? '' : 'closed'}" data-d="${x}"><div class="w">${DOW[dt.getDay()].slice(0, 3)}</div><div class="n">${dt.getDate()}</div><div class="c">${n ? n + (n === 1 ? ' cita' : ' citas') : ''}</div></button>`;
   }).join('')}</div>
@@ -543,6 +680,7 @@ function bindAgenda() {
   $$('[data-free]').forEach(li => li.onclick = () => newCita(V.day, li.dataset.free));
   $$('[data-c]').forEach(li => li.onclick = () => editCita(li.dataset.c));
   $('#wkbtn').onclick = weekDlg;
+  const px = $('#pfx'); if (px) px.onclick = () => { V.prefill = null; keepScroll(render); };
 }
 function keepScroll(fn) { const y = scrollY; fn(); scrollTo(0, y); }
 function durSeg(max, cur) { return `<div class="seg" id="dur">${[20, 40, 60].map(n => `<button type="button" data-n="${n}" class="${n === cur ? 'on' : ''}" ${n > max ? 'disabled' : ''}>${n} min</button>`).join('')}</div>`; }
@@ -553,13 +691,13 @@ function newCita(d, hm) {
     <form id="cf"><input id="ct" type="text" placeholder="Nombre, P975 o teléfono" autocomplete="off" enterkeyhint="done" style="font-size:18px;min-height:54px">
     <label class="f">Duración</label>${durSeg(max, dur)}
     <div class="acts"><button class="btn" type="button" data-x>Cancelar</button><button class="btn pri" type="submit" style="flex:1;min-height:52px;font-size:17px">Guardar cita</button></div></form>`, dl => {
-    const ct = dl.querySelector('#ct'); setTimeout(() => ct.focus(), 30);
+    const ct = dl.querySelector('#ct'); if (V.prefill) ct.value = V.prefill.texto; setTimeout(() => ct.focus(), 30);
     dl.querySelectorAll('#dur button').forEach(b => b.onclick = () => { dur = +b.dataset.n; dl.querySelectorAll('#dur button').forEach(x => x.classList.toggle('on', x === b)); });
     dl.querySelector('#cf').onsubmit = e => {
       e.preventDefault();
       const texto = ct.value.trim(); if (!texto) { ct.focus(); return; }
       const c = { id: uid(), fecha: d, hora: hm, dur, texto, pacienteId: null, creada: new Date().toISOString() };
-      autoLink(c); D.citas.push(c); save(); dl.close(); keepScroll(render);
+      autoLink(c); D.citas.push(c); V.prefill = null; save(); dl.close(); keepScroll(render);
       toast(`Cita guardada · ${hm}`, () => { D.citas = D.citas.filter(x => x !== c); save(); keepScroll(render); });
     };
   }, true);
@@ -633,11 +771,97 @@ function weekDlg() {
 }
 
 
+/* ======= CAJA: lo cobrado por día, semana o mes ======= */
+function cajaRange() {
+  const r = V.cajaRef, d = parse(r);
+  if (V.cajaMode === 'd') return [r, r, cap(longDate(r)) + (r === today() ? ' · hoy' : '')];
+  if (V.cajaMode === 'w') { const a = addDays(r, -((d.getDay() + 6) % 7)), b = addDays(a, 6); const A = parse(a), B = parse(b); return [a, b, `Semana del ${A.getDate()}${A.getMonth() !== B.getMonth() ? ' de ' + MON[A.getMonth()] : ''} al ${B.getDate()} de ${MON[B.getMonth()]}`]; }
+  const a = iso(new Date(d.getFullYear(), d.getMonth(), 1)), b = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+  return [a, b, cap(MON[d.getMonth()]) + ' ' + d.getFullYear()];
+}
+function cajaRows(a, b) {
+  const rows = [];
+  D.pacientes.forEach(p => p.visitas.forEach(v => {
+    if (v.fecha < a || v.fecha > b) return;
+    Object.entries(v.cobros || {}).forEach(([k, n]) => { if (n) rows.push({ fecha: v.fecha, p, vid: v.id, concepto: motName(k), importe: n }); });
+    if (v.pagoPap) rows.push({ fecha: v.fecha, p, vid: v.id, concepto: 'Papilomas', importe: v.pagoPap });
+  }));
+  return rows.sort((x, y) => x.fecha.localeCompare(y.fecha) || x.p.nombre.localeCompare(y.p.nombre));
+}
+function cajaData() {
+  const [a, b, title] = cajaRange(), rows = cajaRows(a, b);
+  const total = r2(rows.reduce((s, r) => s + r.importe, 0)), visits = new Set(rows.map(r => r.vid)).size;
+  const by = {}; rows.forEach(r => by[r.concepto] = r2((by[r.concepto] || 0) + r.importe));
+  const conc = Object.entries(by).sort((x, y) => y[1] - x[1]);
+  const days = {}; rows.forEach(r => days[r.fecha] = r2((days[r.fecha] || 0) + r.importe));
+  let pend = 0, npend = 0; D.pacientes.forEach(p => (p.paps || []).forEach(pp => { const l = papLeft(p, pp); if (l > 0) { pend += l; npend++; } }));
+  return { a, b, title, rows, total, visits, conc, days, pend: r2(pend), npend };
+}
+function cajaHTML() {
+  const c = cajaData(), max = Math.max(1, ...c.conc.map(x => x[1]));
+  return `<div class="seg cseg">${[['d', 'Día'], ['w', 'Semana'], ['m', 'Mes']].map(([k, l]) => `<button data-cm="${k}" class="${V.cajaMode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="cnav"><button class="btn" data-cn="-1" aria-label="Anterior">‹</button><h2>${esc(c.title)}</h2><button class="btn" data-cn="1" aria-label="Siguiente">›</button></div>
+    ${V.cajaRef !== today() ? '<p style="text-align:center;margin:-4px 0 10px"><button class="btn sm" id="ctoday">Volver a hoy</button></p>' : ''}
+    <div class="kpis"><div class="card"><small>Cobrado</small><b>${eur(c.total)}</b></div><div class="card"><small>Visitas cobradas</small><b>${c.visits}</b></div>
+      <div class="card"><small>Papilomas pendiente</small><b class="${c.pend ? 'red' : ''}">${eur(c.pend)}</b><small>${c.npend} ${c.npend === 1 ? 'paciente' : 'pacientes'}, de todo el tiempo</small></div></div>
+    ${c.rows.length ? `<section class="card"><h2>Por concepto</h2>${c.conc.map(([k, n]) => `<div class="cbar"><span>${esc(k)}</span><span class="bar"><i style="width:${n / max * 100}%"></i></span><b>${eur(n)}</b></div>`).join('')}</section>
+    <section class="card"><h2>Detalle</h2><ul class="cdet">${c.rows.map(r => `<li data-p="${r.p.id}">${V.cajaMode !== 'd' ? `<span class="d">${fmt(r.fecha).slice(0, 5)}</span>` : ''}<span class="x"><b>${esc(r.p.nombre)}</b> <span class="muted">P${r.p.num}</span><br><span class="muted">${esc(r.concepto)}</span></span><b>${eur(r.importe)}</b></li>`).join('')}</ul></section>`
+      : `<p class="empty card">No hay nada cobrado ${V.cajaMode === 'd' ? 'este día' : V.cajaMode === 'w' ? 'esta semana' : 'este mes'}.</p>`}
+    <div class="row" style="margin-top:4px"><button class="btn pri" id="xls" style="flex:1">Descargar Excel</button><button class="btn" id="pdf" style="flex:1">Informe PDF</button></div>
+    <p class="note" style="margin-top:10px">Lo cobrado sale de lo apuntado en «Cobro de hoy» de cada visita. Para corregir un importe, abre la visita en la ficha.</p>`;
+}
+function bindCaja() {
+  $('#lockb').onclick = lockNow;
+  $$('[data-cm]').forEach(b => b.onclick = () => { V.cajaMode = b.dataset.cm; render(); });
+  $$('[data-cn]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.cn, d = parse(V.cajaRef);
+    if (V.cajaMode === 'd') V.cajaRef = addDays(V.cajaRef, n);
+    else if (V.cajaMode === 'w') V.cajaRef = addDays(V.cajaRef, 7 * n);
+    else V.cajaRef = iso(new Date(d.getFullYear(), d.getMonth() + n, 1));
+    render();
+  });
+  const ct = $('#ctoday'); if (ct) ct.onclick = () => { V.cajaRef = today(); render(); };
+  $$('.cdet [data-p]').forEach(li => li.onclick = () => openPat(li.dataset.p));
+  $('#xls').onclick = cajaExcel;
+  $('#pdf').onclick = cajaPDF;
+}
+const cajaName = c => 'Caja ' + (c.a === c.b ? c.a : c.a + ' a ' + c.b);
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'xlsx.mini.min.js'; s.onload = () => ok(window.XLSX); s.onerror = () => ko(new Error('No se pudo cargar')); document.head.appendChild(s); });
+}
+async function cajaExcel() {
+  let X; try { X = await loadXLSX(); } catch { return toast('No se pudo preparar el Excel. Comprueba la conexión.'); }
+  const c = cajaData();
+  const res = [['Caja', c.title], [], ['Concepto', 'Importe (€)'], ...c.conc.map(([k, n]) => [k, n]), ['TOTAL', c.total], [], ['Visitas cobradas', c.visits], ['Papilomas pendiente de cobro (todo el tiempo)', c.pend]];
+  if (c.a !== c.b) res.push([], ['Día', 'Importe (€)'], ...Object.entries(c.days).sort().map(([d, n]) => [fmt(d), n]));
+  const det = [['Fecha', 'Nº paciente', 'Paciente', 'Concepto', 'Importe (€)'], ...c.rows.map(r => [fmt(r.fecha), 'P' + r.p.num, r.p.nombre, r.concepto, r.importe])];
+  const wb = X.utils.book_new(), s1 = X.utils.aoa_to_sheet(res), s2 = X.utils.aoa_to_sheet(det);
+  s1['!cols'] = [{ wch: 44 }, { wch: 14 }]; s2['!cols'] = [{ wch: 12 }, { wch: 12 }, { wch: 30 }, { wch: 16 }, { wch: 12 }];
+  X.utils.book_append_sheet(wb, s1, 'Resumen'); X.utils.book_append_sheet(wb, s2, 'Detalle');
+  X.writeFile(wb, cajaName(c) + '.xlsx');
+}
+function cajaPDF() {
+  const c = cajaData();
+  let pr = $('#print'); if (!pr) { pr = document.createElement('div'); pr.id = 'print'; document.body.appendChild(pr); }
+  pr.innerHTML = `<div class="ph"><svg viewBox="0 0 64 64">${LOGO}</svg><div><h1>Informe de caja</h1><p>${esc(c.title)}</p></div></div>
+    <table class="sum"><tr><td>Cobrado</td><td>${eur(c.total)}</td></tr><tr><td>Visitas cobradas</td><td>${c.visits}</td></tr><tr><td>Papilomas pendiente de cobro (todo el tiempo)</td><td>${eur(c.pend)}</td></tr></table>
+    <h2>Por concepto</h2><table>${c.conc.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${eur(n)}</td></tr>`).join('') || '<tr><td>Sin cobros</td><td></td></tr>'}<tr class="t"><td>Total</td><td>${eur(c.total)}</td></tr></table>
+    ${c.a !== c.b && Object.keys(c.days).length ? `<h2>Por día</h2><table>${Object.entries(c.days).sort().map(([d, n]) => `<tr><td>${cap(longDate(d))}</td><td>${eur(n)}</td></tr>`).join('')}</table>` : ''}
+    <h2>Detalle</h2><table><tr class="hd"><td>Fecha</td><td>Paciente</td><td>Concepto</td><td>Importe</td></tr>${c.rows.map(r => `<tr><td>${fmt(r.fecha)}</td><td>P${r.p.num} ${esc(r.p.nombre)}</td><td>${esc(r.concepto)}</td><td>${eur(r.importe)}</td></tr>`).join('')}</table>
+    <p class="pf">Generado el ${fmt(today())}</p>`;
+  const t = document.title; document.title = cajaName(c);
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); document.title = t; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => { window.print(); setTimeout(done, 1500); }, 50);
+}
+
 /* ======= PIN: solo para abrir fichas. La agenda y el vínculo de citas funcionan sin PIN ======= */
 const LOCK_MIN = 10;
-function lockNow() { V.unlocked = false; if (V.tab === 'pac') V.view = 'list'; render(); toast('Fichas bloqueadas'); }
+function lockNow() { V.unlocked = false; if (V.tab === 'pac') V.view = 'list'; if (V.tab === 'caja') V.tab = 'age'; V.seg = 'all'; render(); toast('Fichas y caja bloqueadas'); }
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { V.lastAct = Date.now(); }, { passive: true }));
-setInterval(() => { if (V.unlocked && Date.now() - V.lastAct > LOCK_MIN * 60000) { V.unlocked = false; if (V.tab === 'pac' && V.screen === 'app') { V.view = 'list'; render(); } } }, 20000);
+setInterval(() => { if (V.unlocked && Date.now() - V.lastAct > LOCK_MIN * 60000) { V.unlocked = false; V.seg = 'all'; const wc = V.tab === 'caja'; if (wc) V.tab = 'age'; if ((V.tab === 'pac' || wc) && V.screen === 'app') { if (V.tab === 'pac') V.view = 'list'; render(); } } }, 20000);
 const keypad = () => `<div class="dots" id="dots"></div><div class="err" id="pinerr" style="text-align:center"></div>
   <div class="pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button type="button" data-k="${k}" aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>`).join('')}</div>`;
 // Conecta un teclado numérico de 4 cifras; onDone(code) se llama al completar
@@ -706,6 +930,7 @@ function accountDlg() {
     <div class="menu">
       ${tok ? '<button class="btn full" data-a="sync">Sincronizar ahora</button>' : '<button class="btn pri full" data-a="login">Conectar con Google</button>'}
       <button class="btn full" data-a="lock">Bloquear fichas</button>
+      <button class="btn full" data-a="tarifas">Precios de los tratamientos</button>
       <button class="btn full" data-a="pin">Cambiar PIN</button>
       <button class="btn full" data-a="install">Cómo instalarla en el móvil</button>
       ${np ? `<button class="btn full del" data-a="delprueba">Borrar los ${np} pacientes de prueba y sus citas</button>` : '<button class="btn full" data-a="prueba">Añadir pacientes de prueba</button>'}
@@ -718,6 +943,7 @@ function accountDlg() {
       else if (a === 'login') { await flushNow(); Auth.login('login', Store.email); }
       else if (a === 'lock') lockNow();
       else if (a === 'pin') withPin(() => setPinDlg(null, 'Nuevo PIN'));
+      else if (a === 'tarifas') withPin(tarifasDlg);
       else if (a === 'install') installDlg();
       else if (a === 'prueba') { const n = sample(D); save(); render(); toast(`${n} pacientes de prueba añadidos`); }
       else if (a === 'delprueba') ask(`¿Borrar los ${np} pacientes de prueba y sus citas de prueba? Los pacientes que hayas creado tú no se tocan.`, 'Borrar', () => {
@@ -727,6 +953,17 @@ function accountDlg() {
         V.view = 'list'; save(); render(); toast('Pacientes de prueba borrados');
       });
     });
+  });
+}
+function tarifasDlg() {
+  dlg(`<h2>Precios de los tratamientos</h2><p class="muted" style="font-size:14px">Al marcar un motivo en la visita se pone este precio. Siempre lo puedes cambiar a mano en cada visita. Déjalo vacío si no tiene precio fijo.</p>
+    ${MOTIVOS.map(([k, l]) => `<div class="cl"><label for="tf-${k}">${l}</label><span class="eu"><input id="tf-${k}" data-tf="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="sin precio" value="${numTxt(tarifa(k))}">€</span></div>`).join('')}
+    <p class="muted" style="font-size:14px;margin-top:8px">Los papilomas no tienen precio fijo: el total se pone en la ficha de cada paciente.</p>
+    <div class="acts"><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="tfok">Guardar</button></div>`, d => {
+    d.querySelector('#tfok').onclick = () => {
+      const t = {}; d.querySelectorAll('[data-tf]').forEach(i => t[i.dataset.tf] = money(i.value));
+      D.tarifas = t; save(); d.close(); toast('Precios guardados');
+    };
   });
 }
 function installDlg() {
