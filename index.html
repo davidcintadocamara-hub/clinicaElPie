@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f3c9e">
+<meta name="robots" content="noindex, nofollow">
+<title>Clínica podológica</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" id="fav" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Clínica">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <button id="topback" aria-label="Volver" hidden>←</button>
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true" id="logo"></svg>
+  <h1 id="ttl">Clínica podológica</h1>
+  <button id="syncb" hidden>Drive</button>
+  <span id="topact"></span>
+</header>
+<main id="main"><p class="muted">Abriendo…</p></main>
+<nav class="tabs" aria-label="Secciones" hidden>
+  <button id="tab-pac"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Pacientes</button>
+  <button id="tab-age" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Esta aplicación necesita JavaScript.</noscript>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

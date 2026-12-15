@@ -1,0 +1,811 @@
+const APP_VERSION = '1.0.0';
+{
+/* ======= utilidades ======= */
+const $ = (s, e = document) => e.querySelector(s);
+const $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const p2 = n => String(n).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => iso(new Date());
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const fmt = s => { const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
+const DOW = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MON = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const longDate = s => { const d = parse(s); return `${DOW[d.getDay()]} ${d.getDate()} de ${MON[d.getMonth()]}`; };
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const digits = s => String(s || '').replace(/\D/g, '');
+const ageOf = y => y ? new Date().getFullYear() - Number(y) : null;
+const toMin = h => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
+const toHM = m => p2(Math.floor(m / 60)) + ':' + p2(m % 60);
+
+/* ======= logo (cruz verde en contorno, pie azul y línea de pulso) ======= */
+const LOGO = `<path d="M32,6H44V18H56V30H44V42H32V30H20V18H32Z" fill="none" stroke="#79c21f" stroke-width="3.4" stroke-linejoin="round"/>
+<g fill="#1f3c9e"><path d="M16,37c4.6,0,7,4,6.6,9.6c-.3,3.4-1.6,5.4-1.2,8c.3,2.6-1.6,4.6-4.6,4.4c-4.2-.3-7.2-4.4-7.6-10c-.4-6,2.2-12,6.8-12z"/>
+<ellipse cx="20.4" cy="31.6" rx="3.2" ry="3.8"/><ellipse cx="15" cy="30.6" rx="2.2" ry="2.6"/><ellipse cx="10.8" cy="32.2" rx="1.9" ry="2.3"/><ellipse cx="7.6" cy="35" rx="1.7" ry="2"/><ellipse cx="5.6" cy="38.8" rx="1.5" ry="1.7"/></g>
+<path d="M38,42V50H31l-2.4-6.5-3.6,13-3.4-10-2.2,3.5H3" fill="none" stroke="#fff" stroke-width="6.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M38,42V50H31l-2.4-6.5-3.6,13-3.4-10-2.2,3.5H3" fill="none" stroke="#79c21f" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>`;
+$('#logo').innerHTML = LOGO;
+$('#fav').href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff"/>${LOGO}</svg>`);
+
+/* ======= patologías y formas ======= */
+const SHAPES = ['cuadrado', 'circulo', 'triangulo', 'asterisco', 'rombo', 'cruz', 'ondas', 'anillo', 'zigzag', 'estrella'];
+const COLORS = ['#e65100', '#8e24aa', '#d32f2f', '#b8860b', '#00897b', '#1e63d6', '#3949ab', '#c2185b', '#5d4037', '#2e7d32', '#00acc1', '#212121'];
+const LEGEND0 = [
+  { id: 'heloma', nombre: 'Heloma', forma: 'cuadrado', color: '#e65100' },
+  { id: 'una', nombre: 'Uña clavada', forma: 'circulo', color: '#8e24aa' },
+  { id: 'papiloma', nombre: 'Papiloma', forma: 'triangulo', color: '#d32f2f' },
+  { id: 'onico', nombre: 'Onicomicosis', forma: 'asterisco', color: '#b8860b' },
+  { id: 'silicona', nombre: 'Silicona', forma: 'rombo', color: '#00897b' },
+  { id: 'cirugia', nombre: 'Cirugía', forma: 'cruz', color: '#1e63d6' },
+  { id: 'hiper', nombre: 'Hiperhidrosis', forma: 'ondas', color: '#3949ab' },
+  { id: 'ulcera', nombre: 'Úlcera', forma: 'anillo', color: '#c2185b' },
+  { id: 'grieta', nombre: 'Grieta', forma: 'zigzag', color: '#5d4037' }];
+function shape(f, x, y, s, c) {
+  const st = `stroke="${c}" stroke-width="${s * .36}" stroke-linecap="round" fill="none"`;
+  const fl = `fill="${c}" stroke="#fff" stroke-width="${s * .16}"`;
+  switch (f) {
+    case 'cuadrado': return `<rect x="${x - s * .85}" y="${y - s * .85}" width="${s * 1.7}" height="${s * 1.7}" ${fl}/>`;
+    case 'triangulo': return `<polygon points="${x},${y - s * 1.05} ${x + s * 1.05},${y + s * .8} ${x - s * 1.05},${y + s * .8}" ${fl}/>`;
+    case 'rombo': return `<polygon points="${x},${y - s * 1.15} ${x + s * .95},${y} ${x},${y + s * 1.15} ${x - s * .95},${y}" ${fl}/>`;
+    case 'asterisco': { let d = ''; for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3 + Math.PI / 2, dx = Math.cos(a) * s, dy = Math.sin(a) * s; d += `M${(x - dx).toFixed(1)},${(y - dy).toFixed(1)}L${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`; } return `<path d="${d}" ${st}/>`; }
+    case 'cruz': { const t = s * .36, l = s; return `<polygon points="${[[-t, -l], [t, -l], [t, -t], [l, -t], [l, t], [t, t], [t, l], [-t, l], [-t, t], [-l, t], [-l, -t], [-t, -t]].map(([a, b]) => (x + a) + ',' + (y + b)).join(' ')}" ${fl}/>`; }
+    case 'ondas': { const w = s, h = s * .3, row = yy => `M${x - w},${yy}q${w / 2},${-h * 2} ${w},0t${w},0`; return `<path d="${row(y - s * .4)}${row(y + s * .45)}" ${st}/>`; }
+    case 'anillo': return `<circle cx="${x}" cy="${y}" r="${s * .8}" fill="#fff" stroke="${c}" stroke-width="${s * .42}"/>`;
+    case 'zigzag': return `<path d="M${x - s},${y - s * .7}L${x - s * .35},${y + s * .7}L${x + s * .1},${y - s * .5}L${x + s * .55},${y + s * .6}L${x + s},${y - s * .7}" ${st} stroke-linejoin="round"/>`;
+    case 'estrella': { const p = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? s * .5 : s * 1.15, a = -Math.PI / 2 + i * Math.PI / 5; p.push((x + r * Math.cos(a)).toFixed(1) + ',' + (y + r * Math.sin(a)).toFixed(1)); } return `<polygon points="${p.join(' ')}" ${fl}/>`; }
+    default: return `<circle cx="${x}" cy="${y}" r="${s * .95}" ${fl}/>`;
+  }
+}
+const icon = (f, c) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${shape(f, 12, 12, 9, c)}</svg>`;
+
+/* ======= datos: en memoria (D), cifrados en el dispositivo y sincronizados con Drive ======= */
+let D = null;
+function sample(d0) {
+  const t = today(), y = new Date().getFullYear();
+  const P = (num, nombre, anio, tel, al, ant, med) => ({ id: uid(), prueba: true, num, nombre, anio, tel, alergias: al, antecedentes: ant, medicacion: med, visitas: [], marcas: [] });
+  const ps = [
+    P(975, 'Amanda Ruiz Pérez', 1972, '555 123 456', 'Penicilina', 'Diabetes tipo 2', 'Metformina 850 mg'),
+    P(516, 'Isabel Moreno Díaz', 1958, '555 304 118', '', 'Hipertensión', 'Enalapril'),
+    P(552, 'Delia Fernández Gil', 1990, '555 772 905', 'Látex', '', ''),
+    P(595, 'María Ángeles Romero', 1966, '555 418 220', '', 'Artrosis de rodilla', 'Paracetamol si dolor'),
+    P(1036, 'Manuel Ortega Vidal', 1949, '555 418 220', 'AINE', 'Anticoagulado (Sintrom)', 'Acenocumarol'),
+    P(1082, 'Salvador Jiménez León', 1981, '555 639 150', '', 'Fumador', ''),
+    P(882, 'Jorge Castillo Núñez', 2008, '555 246 372', '', 'Deportista (fútbol)', ''),
+    P(1041, 'Antonia Lama Herrera', 1975, '555 262 169', 'Yodo', 'Hipotiroidismo', 'Eutirox 75')];
+  const a = ps[0];
+  a.visitas.push({ id: uid(), fecha: addDays(t, -84), motivos: ['exploracion'], tratamiento: 'Papiloma en talón derecho. Primera sesión de crioterapia.' });
+  a.visitas.push({ id: uid(), fecha: addDays(t, -42), motivos: ['revision', 'quiropodia'], tratamiento: 'Papiloma reducido. Segunda crioterapia. Quiropodia general.' });
+  a.visitas.push({ id: uid(), fecha: addDays(t, -14), motivos: ['revision'], tratamiento: 'Uña clavada en 1er dedo izquierdo. Espiculotomía.' });
+  a.marcas.push({ id: uid(), tipo: 'papiloma', x: 290, y: 330, zona: 'Talón pie dcho.', fecha: addDays(t, -84), resuelta: addDays(t, -14) });
+  a.marcas.push({ id: uid(), tipo: 'papiloma', x: 318, y: 306, zona: 'Talón pie dcho.', fecha: addDays(t, -42), resuelta: null });
+  a.marcas.push({ id: uid(), tipo: 'una', x: 170, y: 52, zona: 'Uña 1er dedo pie izq.', fecha: addDays(t, -14), resuelta: null });
+  a.marcas.push({ id: uid(), tipo: 'heloma', x: 62, y: 180, zona: '5ª cabeza metatarsal pie izq.', fecha: addDays(t, -42), resuelta: null });
+  a.marcas.push({ id: uid(), tipo: 'heloma', x: 338, y: 180, zona: '5ª cabeza metatarsal pie dcho.', fecha: addDays(t, -42), resuelta: null });
+  ps[5].visitas.push({ id: uid(), fecha: addDays(t, -20), motivos: ['cirugia'], tratamiento: 'Matricectomía parcial 1er dedo derecho. Cura en 7 días.' });
+  ps[5].visitas.push({ id: uid(), fecha: addDays(t, -13), motivos: ['revision'], tratamiento: 'Cura. Buena evolución.' });
+  ps[5].marcas.push({ id: uid(), tipo: 'cirugia', x: 230, y: 52, zona: 'Uña 1er dedo pie dcho.', fecha: addDays(t, -20), resuelta: null });
+  ps[3].visitas.push({ id: uid(), fecha: addDays(t, -30), motivos: ['quiropodia'], tratamiento: '' });
+  ps[3].marcas.push({ id: uid(), tipo: 'onico', x: 107, y: 68, zona: 'Uña 3er dedo pie izq.', fecha: addDays(t, -30), resuelta: null });
+  ps[3].marcas.push({ id: uid(), tipo: 'onico', x: 293, y: 68, zona: 'Uña 3er dedo pie dcho.', fecha: addDays(t, -30), resuelta: null });
+  const C = (dd, hora, texto, dur = 20) => ({ id: uid(), prueba: true, fecha: addDays(t, dd), hora, dur, texto, pacienteId: null, creada: new Date().toISOString() });
+  const citas = [
+    C(0, '09:40', 'Carmen'), C(0, '10:00', '555 201 490'), C(0, '10:20', 'P1036 Manuel'), C(0, '10:40', 'Angeles y Pepa paciente', 40),
+    C(0, '11:20', '555 705 475 margarita'), C(0, '11:40', 'María angeles P595'), C(0, '12:00', 'Pepi hidalgo'), C(0, '12:20', '555 594 015 dolore'),
+    C(0, '13:00', 'calle sol 5 barriada el puente 555 266 808'),
+    C(1, '17:00', '555 639 150 salvador'), C(1, '17:20', '555 759 936'), C(1, '17:40', '555 002 309 Alejandro exploración'), C(1, '18:40', 'P66'),
+    C(-1, '17:00', 'Amanda P975'), C(-1, '17:20', 'Carmen iglesia'), C(-1, '17:40', '555 262 169 Antonia'), C(-1, '18:00', 'P516 isabel'),
+    C(-1, '18:20', 'P552 Delia'), C(-1, '19:20', 'Jorge 882'), C(-1, '19:40', 'salvador P1082'),
+    C(2, '09:00', 'P1082 salvador cirugía', 60), C(2, '10:00', 'Rosa'), C(3, '10:20', 'P975 Amanda revisión')];
+  const free = ps.filter(p => !d0.pacientes.some(x => x.num === p.num));
+  d0.pacientes.push(...free); d0.citas.push(...citas);
+  citas.forEach(c => autoLink(c, d0));
+  return free.length;
+}
+let saveT = null, syncT = null;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => {
+    saveT = null;
+    if (!D) return;
+    if (stampChanges(D)) Store.dirty = true;
+    try { await Store.saveLocal(D); await Store.saveMeta(); } catch (e) { toast('No se pudo guardar en el dispositivo: ' + e.message); }
+    paintSync();
+    clearTimeout(syncT); syncT = setTimeout(doSync, 2000);
+  }, 250);
+}
+async function flushNow() {
+  if (!saveT || !D) return;
+  clearTimeout(saveT); saveT = null;
+  if (stampChanges(D)) Store.dirty = true;
+  await Store.saveLocal(D); await Store.saveMeta();
+}
+async function doSync(manual) {
+  if (!D || !Store.key) return;
+  if (!Auth.get()) { Store.state = 'auth'; paintSync(); if (manual) { await flushNow(); Auth.login('login', Store.email); } return; }
+  await flushNow();
+  const r = await Store.sync(JSON.parse(JSON.stringify(D)));
+  if (!r) {
+    paintSync();
+    if (manual && Store.state === 'auth') Auth.login('login', Store.email);
+    else if (manual && Store.state === 'error') toast('No se pudo sincronizar. Revisa la conexión.');
+    return;
+  }
+  if (stampChanges(D)) Store.dirty = true;          // cambios hechos mientras se sincronizaba
+  D = mergeData(D, r.data); snapshot(D);
+  await Store.saveLocal(D); await Store.saveMeta();
+  if (Store.dirty) { clearTimeout(syncT); syncT = setTimeout(doSync, 1500); }
+  if (r.remote) softRender();
+  paintSync();
+  if (manual) toast('Sincronizado con Google Drive');
+}
+// Vuelve a pintar con los cambios de otro dispositivo, sin molestar si se está escribiendo
+function softRender() {
+  const a = document.activeElement;
+  if (document.querySelector('dialog[open]') || (a && a.matches('input,textarea'))) { V.pendingRender = true; return; }
+  const y = scrollY; render(); scrollTo(0, y);
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (V.pendingRender && !document.querySelector('dialog[open]') && !(document.activeElement && document.activeElement.matches('input,textarea'))) { V.pendingRender = false; softRender(); } }, 400));
+function autoLink(c, d = D) {
+  const m = /\b[ph](\d{1,6})\b/i.exec(c.texto);
+  if (m) { const p = d.pacientes.find(p => p.num === Number(m[1])); if (p) c.pacienteId = p.id; }
+}
+const pat = id => D.pacientes.find(p => p.id === id);
+const typ = id => D.legend.find(t => t.id === id) || { nombre: '(borrada)', forma: 'circulo', color: '#888' };
+
+/* ======= estado de pantalla ======= */
+const V = { screen: 'boot', unlocked: false, lastAct: Date.now(), tab: 'age', view: 'list', pid: null, q: '', day: today(), legendOpen: false, visitId: null };
+
+/* ======= avisos y diálogos ======= */
+let tt;
+function toast(msg, undo) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button>Deshacer</button>' : ''}`;
+  if (undo) t.querySelector('button').onclick = () => { t.classList.remove('show'); undo(); };
+  t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2200);
+}
+function dlg(html, bind, sheet) {
+  const d = document.createElement('dialog');
+  if (sheet) d.className = 'sheet';
+  d.innerHTML = `<div class="dc"><div class="kb" hidden><button type="button" class="btn sm" data-kb>Ocultar teclado ⌄</button></div>${html}</div>`;
+  document.body.appendChild(d);
+  const kb = d.querySelector('.kb');
+  d.addEventListener('focusin', e => { if (e.target.matches('input[type=text],input[type=search],input[type=tel],input[type=number],textarea')) kb.hidden = false; });
+  d.addEventListener('focusout', () => setTimeout(() => { if (!d.contains(document.activeElement) || !document.activeElement.matches('input,textarea')) kb.hidden = true; }, 50));
+  kb.querySelector('[data-kb]').onmousedown = e => e.preventDefault();
+  kb.querySelector('[data-kb]').onclick = () => { document.activeElement && document.activeElement.blur(); kb.hidden = true; };
+  const ro = new ResizeObserver(fitDialogs); ro.observe(d);
+  d.addEventListener('close', () => ro.disconnect());
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-x]')) d.close(); });
+  bind && bind(d);
+  d.showModal(); fitDialogs();
+  return d;
+}
+/* el diálogo se ajusta a la parte visible de la pantalla cuando sale el teclado */
+function fitDialogs() {
+  const vv = window.visualViewport; if (!vv) return;
+  document.documentElement.style.setProperty('--vh', vv.height + 'px');
+  const small = matchMedia('(max-width:600px)').matches;
+  $$('dialog[open]').forEach(d => {
+    if (!small) { d.style.inset = ''; d.style.margin = ''; return; }
+    d.style.inset = 'auto 0 auto 0'; d.style.margin = '0 auto';
+    if (d.classList.contains('sheet')) d.style.top = Math.max(vv.offsetTop, vv.offsetTop + vv.height - d.offsetHeight) + 'px';
+    else d.style.top = Math.max(vv.offsetTop + 6, vv.offsetTop + (vv.height - d.offsetHeight) / 2) + 'px';
+  });
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', fitDialogs); visualViewport.addEventListener('scroll', fitDialogs); }
+function ask(msg, ok, cb) {
+  dlg(`<p>${msg}</p><div class="acts"><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="ok">${esc(ok)}</button></div>`,
+    d => { d.querySelector('#ok').onclick = () => { d.close(); cb(); }; });
+}
+
+/* ======= render general ======= */
+function render() {
+  const inApp = V.screen === 'app';
+  $('.tabs').hidden = !inApp; $('#syncb').hidden = !inApp;
+  if (!inApp) { renderGate(); return; }
+  $('#tab-pac').classList.toggle('on', V.tab === 'pac');
+  $('#tab-age').classList.toggle('on', V.tab === 'age');
+  const m = $('#main');
+  if (V.tab === 'age') { setTop('Agenda', '', `<button id="wkbtn">Semana tipo</button>`); m.innerHTML = agendaHTML(); bindAgenda(); }
+  else if (V.view === 'ficha' && pat(V.pid)) { m.innerHTML = fichaHTML(); bindFicha(); }
+  else if (V.view === 'edit') { m.innerHTML = editHTML(); bindEdit(); }
+  else { V.view = 'list'; setTop('Pacientes', '', V.unlocked ? '<button id="lockb">Bloquear</button>' : ''); m.innerHTML = listHTML(); bindList(); }
+}
+function setTop(t, sub, act, back) {
+  $('#topback').hidden = !back; $('#logo').style.display = back ? 'none' : '';
+  $('#ttl').innerHTML = esc(t) + (sub ? `<small>${sub}</small>` : '');
+  $('#topact').innerHTML = act;
+}
+$('#tab-pac').onclick = () => { V.tab = 'pac'; if (V.view === 'edit') V.view = 'list'; render(); scrollTo(0, 0); };
+$('#tab-age').onclick = () => { V.tab = 'age'; render(); scrollTo(0, 0); };
+
+/* ======= PACIENTES: listado ======= */
+function matches(p, q) {
+  const n = norm(q).trim(); if (!n) return true;
+  const hm = /^[ph]?(\d+)$/.exec(n.replace(/\s/g, ''));
+  if (hm && String(p.num).startsWith(hm[1])) return true;
+  const dq = digits(q); if (dq.length >= 3 && digits(p.tel).includes(dq)) return true;
+  const name = norm(p.nombre);
+  return n.split(/\s+/).every(w => name.includes(w));
+}
+function listHTML() {
+  return `<div class="search"><input id="q" type="search" placeholder="Nombre, nº de paciente (P975) o teléfono" value="${esc(V.q)}" autocomplete="off" enterkeyhint="search"></div>
+    <button class="btn pri full" id="new" style="min-height:50px;margin-bottom:12px">+ Nuevo paciente</button>
+    <div id="pl">${rowsHTML()}</div>`;
+}
+function rowsHTML() {
+  const l = D.pacientes.filter(p => matches(p, V.q)).sort((a, b) => norm(a.nombre).localeCompare(norm(b.nombre)));
+  if (!D.pacientes.length) return `<p class="empty">Todavía no hay pacientes. Pulsa <b>+ Nuevo paciente</b> para crear el primero.</p>`;
+  if (!l.length) return `<p class="empty">Ningún paciente coincide con «${esc(V.q)}».</p>`;
+  return `<ul class="plist">${l.map(p => {
+    const lv = p.visitas.reduce((m, v) => v.fecha > m ? v.fecha : m, '');
+    return `<li><button data-p="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><span class="pname">${esc(p.nombre)}</span><br><span class="pmeta">${[p.anio ? ageOf(p.anio) + ' años' : '', esc(p.tel), V.unlocked ? (lv ? 'última visita ' + fmt(lv) : 'sin visitas') : ''].filter(Boolean).join(' · ')}</span></span>${p.alergias && V.unlocked ? '<span class="al">⚠ Alergias</span>' : ''}</button></li>`;
+  }).join('')}</ul>`;
+}
+function bindList() {
+  const q = $('#q');
+  q.oninput = () => { V.q = q.value; $('#pl').innerHTML = rowsHTML(); };
+  const lb = $('#lockb'); if (lb) lb.onclick = lockNow;
+  $('#pl').onclick = e => { const b = e.target.closest('[data-p]'); if (b) openPat(b.dataset.p); };
+  $('#new').onclick = () => withPin(() => { V.view = 'edit'; V.pid = null; render(); });
+}
+function openPat(id) { withPin(() => openPat2(id)); }
+function openPat2(id) {
+  V.pid = id; V.view = 'ficha'; V.tab = 'pac';
+  const p = pat(id), t = today();
+  const v = p.visitas.find(v => v.fecha === t);
+  V.visitId = v ? v.id : null;
+  render(); scrollTo(0, 0);
+}
+
+/* ======= PACIENTES: ficha ======= */
+const MOTIVOS = [['quiropodia', 'Quiropodia'], ['exploracion', 'Exploración'], ['revision', 'Revisión'], ['cirugia', 'Cirugía'], ['otra', 'Otra']];
+const motName = k => (MOTIVOS.find(m => m[0] === k) || [, k])[1];
+function fichaHTML() {
+  const p = pat(V.pid);
+  setTop(p.nombre, `${p.anio ? ageOf(p.anio) + ' años · ' : ''}P${p.num} · ${esc(p.tel || 'sin teléfono')}`, `<button id="edit">Editar</button>`, true);
+  const v = p.visitas.find(x => x.id === V.visitId) || { motivos: [], tratamiento: '' };
+  const nxt = D.citas.filter(c => c.pacienteId === p.id && c.fecha >= today()).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora))[0];
+  return `<section class="card"><div class="facts">
+      ${p.alergias ? `<div class="alg"><b>Alergias</b>${esc(p.alergias)}</div>` : ''}
+      <div><b>Antecedentes</b>${esc(p.antecedentes) || '<span class="muted">—</span>'}</div>
+      <div><b>Medicación</b>${esc(p.medicacion) || '<span class="muted">—</span>'}</div>
+      ${p.alergias ? '' : '<div><b>Alergias</b><span class="muted">Ninguna registrada</span></div>'}
+    </div>${nxt ? `<div class="nextc">Próxima cita: <b>${longDate(nxt.fecha)}, ${nxt.hora}</b></div>` : ''}</section>
+    <div class="cols">
+      <div>
+        <section class="card">
+          <h2>Visita · ${fmt(today())} <span class="saved" id="saved">${V.visitId ? 'Guardada ✓' : ''}</span></h2>
+          <div class="motivos">${MOTIVOS.map(([k, l]) => `<button class="mot ${v.motivos.includes(k) ? 'on' : ''}" data-m="${k}" aria-pressed="${v.motivos.includes(k)}"><i></i>${l}</button>`).join('')}</div>
+        </section>
+        <section class="card" id="mapc">${mapHTML(p)}</section>
+      </div>
+      <div>
+        <section class="card">
+          <h2>Tratamiento <span class="muted" style="font-weight:500;font-size:14px">(opcional)</span></h2>
+          <textarea id="trat" rows="3" placeholder="Lo que hayas hecho o quieras recordar">${esc(v.tratamiento)}</textarea>
+        </section>
+        <section class="card"><h2>Historial de visitas</h2><div id="hist">${histHTML(p)}</div></section>
+      </div>
+    </div>`;
+}
+/* --- dibujo del pie (rectangular, como el boceto). Coordenadas del pie izquierdo; el derecho es su reflejo --- */
+const W = 400, H = 400;
+const TOES = [{ n: 1, x: 150, w: 36, top: 30 }, { n: 2, x: 122, w: 22, top: 50 }, { n: 3, x: 96, w: 22, top: 54 }, { n: 4, x: 70, w: 22, top: 60 }, { n: 5, x: 44, w: 22, top: 66 }];
+const TB = 112;
+const ORD = { 1: '1er', 2: '2º', 3: '3er', 4: '4º', 5: '5º' };
+function foot(side) {
+  let g = '';
+  TOES.forEach(t => {
+    const h = TB - t.top;
+    g += `<rect class="z" data-z="dedo" data-n="${t.n}" data-s="${side}" x="${t.x}" y="${t.top}" width="${t.w}" height="${h}" rx="4"/>`;
+    g += `<rect class="z nl" data-z="una" data-n="${t.n}" data-s="${side}" x="${t.x + 4}" y="${t.top + 4}" width="${t.w - 8}" height="${h * .42}" rx="3"/>`;
+  });
+  g += `<path class="z" data-z="planta" data-s="${side}" d="M40,122 H190 V226 H128 V384 H40 Z" stroke-linejoin="round"/>`;
+  g += `<path class="dl" d="M90,122 V226 M140,122 V226 M40,226 H128 M40,290 H128"/>`;
+  return side === 'L' ? `<g>${g}</g>` : `<g transform="translate(${W},0) scale(-1,1)">${g}</g>`;
+}
+function zone(z, n, side, lx, ly) {
+  const pie = side === 'L' ? 'pie izq.' : 'pie dcho.';
+  if (z === 'una') return `Uña ${ORD[n]} dedo ${pie}`;
+  if (z === 'dedo') return `${ORD[n]} dedo ${pie}`;
+  if (ly < 226) return (lx > 140 ? '1ª cabeza metatarsal' : lx < 90 ? '5ª cabeza metatarsal' : 'Metatarsales centrales') + ' ' + pie;
+  if (ly < 290) return 'Mediopié ' + pie;
+  return 'Talón ' + pie;
+}
+function mapHTML(p) {
+  const ms = p.marcas.slice().sort((a, b) => (a.resuelta ? 0 : 1) - (b.resuelta ? 0 : 1));
+  const used = [...new Set(p.marcas.map(m => m.tipo))];
+  return `<h2>Pies <span class="muted" style="font-weight:500;font-size:14px">· toca una zona para marcar</span></h2>
+    <svg class="feet" id="feet" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dibujo de los dos pies">
+      <text x="115" y="18">Izquierdo</text><text x="285" y="18">Derecho</text>
+      ${foot('L')}${foot('R')}
+      ${ms.map(m => `<g class="mk" data-k="${m.id}"><circle cx="${m.x}" cy="${m.y}" r="13" fill="transparent"/>${shape(typ(m.tipo).forma, m.x, m.y, 9, m.resuelta ? '#9e9e9e' : typ(m.tipo).color)}</g>`).join('')}
+    </svg>
+    <div class="legbar"><button class="btn sm" id="legt">${V.legendOpen ? 'Ocultar leyenda' : 'Ver leyenda'}</button>
+      <span class="muted" style="font-size:14px">${p.marcas.filter(m => !m.resuelta).length} activas · ${p.marcas.filter(m => m.resuelta).length} resueltas (en gris)</span></div>
+    ${V.legendOpen ? `<div class="leg">${D.legend.map(t => `<span>${icon(t.forma, t.color)}${esc(t.nombre)}</span>`).join('')}<span>${icon('circulo', '#9e9e9e')}Resuelta</span></div>` : ''}`;
+}
+function histHTML(p) {
+  const vs = p.visitas.filter(v => v.id !== V.visitId).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  if (!vs.length) return '<p class="muted">Aún no hay visitas anteriores.</p>';
+  return `<ul class="hist">${vs.map(v => {
+    const mk = p.marcas.filter(m => m.fecha === v.fecha);
+    return `<li data-v="${v.id}"><span class="d">${fmt(v.fecha)}</span> · <span class="m">${v.motivos.map(motName).join(', ') || 'Sin motivo'}</span>
+      ${v.tratamiento ? `<p>${esc(v.tratamiento)}</p>` : ''}
+      ${mk.length ? `<div class="mks">${mk.map(m => `<span>${icon(typ(m.tipo).forma, typ(m.tipo).color)} ${esc(typ(m.tipo).nombre)}, ${esc(m.zona)}</span>`).join('')}</div>` : ''}</li>`;
+  }).join('')}</ul>`;
+}
+function bindFicha() {
+  const p = pat(V.pid);
+  $('#topback').onclick = () => { V.view = 'list'; render(); scrollTo(0, 0); };
+  $('#edit').onclick = () => { V.view = 'edit'; render(); };
+  $$('.mot').forEach(b => b.onclick = () => {
+    b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on'));
+    saveVisit();
+  });
+  $('#trat').oninput = saveVisit;
+  bindMap();
+  $('#hist').onclick = e => { const li = e.target.closest('[data-v]'); if (li) editVisit(li.dataset.v); };
+}
+function saveVisit() {
+  const p = pat(V.pid);
+  const motivos = $$('.mot.on').map(b => b.dataset.m), tratamiento = $('#trat').value;
+  let v = p.visitas.find(x => x.id === V.visitId);
+  if (!motivos.length && !tratamiento.trim()) {
+    if (v) { p.visitas = p.visitas.filter(x => x !== v); V.visitId = null; save(); }
+    $('#saved').textContent = ''; return;
+  }
+  if (!v) { v = { id: uid(), fecha: today() }; p.visitas.push(v); V.visitId = v.id; }
+  Object.assign(v, { motivos, tratamiento }); save();
+  $('#saved').textContent = 'Guardada ✓';
+}
+function bindMap() {
+  const p = pat(V.pid), svg = $('#feet');
+  $('#legt').onclick = () => { V.legendOpen = !V.legendOpen; $('#mapc').innerHTML = mapHTML(p); bindMap(); };
+  svg.onclick = e => {
+    const mk = e.target.closest('[data-k]');
+    if (mk) return markDlg(mk.dataset.k);
+    const z = e.target.closest('[data-z]'); if (!z) return;
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const sp = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const side = z.dataset.s, lx = side === 'L' ? sp.x : W - sp.x;
+    const zn = zone(z.dataset.z, z.dataset.n, side, lx, sp.y);
+    const x = Math.round(sp.x), y = Math.round(sp.y);
+    svg.insertAdjacentHTML('beforeend', `<circle class="sel" id="selc" cx="${x}" cy="${y}" r="12"/>`);
+    const d = dlg(`<h2>¿Qué marcas?</h2><p class="muted" style="margin-bottom:10px">${esc(zn)}</p>
+      <div class="pick">${D.legend.map(t => `<button data-t="${t.id}">${icon(t.forma, t.color)}${esc(t.nombre)}</button>`).join('')}
+      <button data-t="+" style="border-style:dashed">+ Nueva patología</button></div>
+      <div class="acts"><span class="sp"></span><button class="btn" data-x>Cancelar</button></div>`, d => {
+      d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
+        d.close();
+        const add = t => {
+          const m = { id: uid(), tipo: t, x, y, zona: zn, fecha: today(), resuelta: null };
+          p.marcas.push(m); save(); refreshMap();
+          toast(`${typ(t).nombre}: ${zn}`, () => { p.marcas = p.marcas.filter(q => q !== m); save(); refreshMap(); });
+        };
+        if (b.dataset.t === '+') typeDlg(add); else add(b.dataset.t);
+      });
+    }, true);
+    d.addEventListener('close', () => { const s = $('#selc'); if (s) s.remove(); });
+  };
+}
+function refreshMap() { const p = pat(V.pid); $('#mapc').innerHTML = mapHTML(p); bindMap(); $('#hist').innerHTML = histHTML(p); }
+function markDlg(id) {
+  const p = pat(V.pid), m = p.marcas.find(x => x.id === id), t = typ(m.tipo);
+  dlg(`<h2 class="row">${icon(t.forma, m.resuelta ? '#9e9e9e' : t.color)} ${esc(t.nombre)}</h2>
+    <p>${esc(m.zona)}</p><p class="muted">Marcada el ${fmt(m.fecha)}${m.resuelta ? ` · resuelta el ${fmt(m.resuelta)}` : ''}</p>
+    <div class="acts"><button class="btn del" id="mdel">Borrar</button><span class="sp"></span>
+    ${m.resuelta ? '<button class="btn" id="mre">Reabrir</button>' : '<button class="btn pri" id="mres">Resuelta ✓</button>'}<button class="btn" data-x>Cerrar</button></div>`, d => {
+    d.querySelector('#mdel').onclick = () => { d.close(); const i = p.marcas.indexOf(m); p.marcas.splice(i, 1); save(); refreshMap(); toast('Marca borrada', () => { p.marcas.splice(i, 0, m); save(); refreshMap(); }); };
+    const r = d.querySelector('#mres'), ro = d.querySelector('#mre');
+    if (r) r.onclick = () => { d.close(); m.resuelta = today(); save(); refreshMap(); toast('Marcada como resuelta', () => { m.resuelta = null; save(); refreshMap(); }); };
+    if (ro) ro.onclick = () => { d.close(); m.resuelta = null; save(); refreshMap(); };
+  }, true);
+}
+function typeDlg(done) {
+  let forma = SHAPES.find(f => !D.legend.some(l => l.forma === f)) || 'estrella', color = COLORS.find(c => !D.legend.some(l => l.color === c)) || COLORS[0];
+  dlg(`<h2>Nueva patología</h2><label class="f" for="tn">Nombre</label><input id="tn" type="text" placeholder="Ej.: Úlcera, Fisura, Hallux valgus">
+    <label class="f">Símbolo</label><div class="shapes" id="shs"></div>
+    <label class="f">Color</label><div class="colors" id="cls"></div><div class="err" id="te"></div>
+    <div class="acts"><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="tok">Guardar</button></div>`, d => {
+    const paint = () => {
+      d.querySelector('#shs').innerHTML = SHAPES.map(f => `<button data-f="${f}" class="${f === forma ? 'on' : ''}" aria-label="${f}">${icon(f, color)}</button>`).join('');
+      d.querySelector('#cls').innerHTML = COLORS.map(c => `<button data-c="${c}" class="${c === color ? 'on' : ''}" style="background:${c}" aria-label="color"></button>`).join('');
+      d.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { forma = b.dataset.f; paint(); });
+      d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { color = b.dataset.c; paint(); });
+    };
+    paint();
+    d.querySelector('#tok').onclick = () => {
+      const n = d.querySelector('#tn').value.trim(); if (!n) return d.querySelector('#te').textContent = 'Escribe un nombre.';
+      const t = { id: uid(), nombre: n, forma, color }; D.legend.push(t); save(); d.close(); done && done(t.id);
+    };
+  }, true);
+}
+function editVisit(id) {
+  const p = pat(V.pid), v = p.visitas.find(x => x.id === id);
+  let mot = [...v.motivos];
+  dlg(`<h2>Visita del ${fmt(v.fecha)}</h2><label class="f" for="vf">Fecha</label><input id="vf" type="date" value="${v.fecha}">
+    <label class="f">Motivo</label><div class="motivos" id="vm"></div>
+    <label class="f" for="vt">Tratamiento</label><textarea id="vt" rows="4">${esc(v.tratamiento)}</textarea>
+    <div class="acts"><button class="btn del" id="vdel">Borrar visita</button><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="vok">Guardar</button></div>`, d => {
+    const paint = () => { d.querySelector('#vm').innerHTML = MOTIVOS.map(([k, l]) => `<button class="mot ${mot.includes(k) ? 'on' : ''}" data-m="${k}"><i></i>${l}</button>`).join(''); d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mot = mot.includes(b.dataset.m) ? mot.filter(x => x !== b.dataset.m) : [...mot, b.dataset.m]; paint(); }); };
+    paint();
+    d.querySelector('#vok').onclick = () => { Object.assign(v, { fecha: d.querySelector('#vf').value || v.fecha, motivos: mot, tratamiento: d.querySelector('#vt').value }); save(); d.close(); refreshMap(); toast('Visita guardada'); };
+    d.querySelector('#vdel').onclick = () => { d.close(); ask(`¿Borrar la visita del ${fmt(v.fecha)}?`, 'Borrar', () => { p.visitas = p.visitas.filter(x => x !== v); save(); refreshMap(); }); };
+  });
+}
+
+/* ======= PACIENTES: alta y edición ======= */
+const FIELDS = [['nombre', 'Nombre completo', 'text'], ['anio', 'Año de nacimiento', 'number'], ['tel', 'Teléfono', 'tel'],
+  ['alergias', 'Alergias', 'area'], ['antecedentes', 'Antecedentes', 'area'], ['medicacion', 'Medicación', 'area']];
+function editHTML() {
+  const p = pat(V.pid), nuevo = !p;
+  const num = p ? p.num : Math.max(0, ...D.pacientes.map(x => x.num)) + 1;
+  setTop(nuevo ? 'Nuevo paciente' : 'Editar ficha', `Nº de paciente P${num} (automático)`, '', true);
+  return `<form class="card" id="pf" style="max-width:720px;margin:0 auto">
+    ${FIELDS.map(([k, l, t]) => `<label class="f" for="f-${k}">${l}${k === 'anio' ? ' <span class="muted" id="agev"></span>' : ''}</label>${t === 'area'
+      ? `<textarea id="f-${k}" rows="2">${esc(p && p[k])}</textarea>`
+      : `<input id="f-${k}" type="${t}" ${t === 'number' ? 'inputmode="numeric" min="1900" max="2100" placeholder="Ej.: 1972"' : ''} ${t === 'tel' ? 'inputmode="tel"' : ''} value="${esc(p && p[k])}">`}`).join('')}
+    <div class="err" id="pe"></div>
+    <div class="acts"><button class="btn pri" type="submit" style="min-width:160px">${nuevo ? 'Crear paciente' : 'Guardar'}</button><button class="btn" type="button" id="cancel">Cancelar</button>
+    <span class="sp"></span>${nuevo ? '' : '<button class="btn del" type="button" id="pdel">Borrar paciente</button>'}</div></form>`;
+}
+function bindEdit() {
+  const p = pat(V.pid);
+  const back = () => { V.view = p ? 'ficha' : 'list'; render(); };
+  $('#topback').onclick = $('#cancel').onclick = back;
+  const ag = () => { const y = $('#f-anio').value; $('#agev').textContent = y.length === 4 ? `→ ${ageOf(y)} años` : ''; };
+  $('#f-anio').oninput = ag; ag();
+  if (!p) $('#f-nombre').focus();
+  $('#pf').onsubmit = e => {
+    e.preventDefault();
+    const v = {}; FIELDS.forEach(([k]) => v[k] = $('#f-' + k).value.trim());
+    if (!v.nombre) return $('#pe').textContent = 'Falta el nombre.';
+    v.anio = v.anio ? Number(v.anio) : null;
+    if (p) { Object.assign(p, v); save(); V.view = 'ficha'; render(); toast('Ficha guardada'); }
+    else {
+      const np = { id: uid(), num: Math.max(0, ...D.pacientes.map(x => x.num)) + 1, ...v, visitas: [], marcas: [] };
+      D.pacientes.push(np); save(); openPat(np.id); toast(`Paciente P${np.num} creado`);
+    }
+  };
+  const del = $('#pdel');
+  if (del) del.onclick = () => ask(`¿Borrar a <b>${esc(p.nombre)}</b> con todo su historial?`, 'Borrar', () => {
+    D.pacientes = D.pacientes.filter(x => x !== p); D.citas.forEach(c => { if (c.pacienteId === p.id) c.pacienteId = null; }); save(); V.view = 'list'; render(); toast('Paciente borrado');
+  });
+}
+
+/* ======= AGENDA ======= */
+const TURNOS = { m: ['Mañana', '09:00', '15:00'], t: ['Tarde', '15:00', '22:00'] };
+const turnsOf = d => D.dias[d] ?? D.semana[parse(d).getDay()] ?? [];
+const citasOf = d => D.citas.filter(c => c.fecha === d).sort((a, b) => a.hora.localeCompare(b.hora));
+function agendaHTML() {
+  const t = today(), days = [];
+  for (let i = -7; i <= 60; i++) days.push(addDays(t, i));
+  const d = V.day, tu = turnsOf(d), cs = citasOf(d);
+  return `<div class="days" id="days">${days.map(x => {
+    const n = citasOf(x).length, dt = parse(x);
+    return `<button class="day ${x === d ? 'on' : ''} ${x === t ? 'today' : ''} ${turnsOf(x).length ? '' : 'closed'}" data-d="${x}"><div class="w">${DOW[dt.getDay()].slice(0, 3)}</div><div class="n">${dt.getDate()}</div><div class="c">${n ? n + (n === 1 ? ' cita' : ' citas') : ''}</div></button>`;
+  }).join('')}</div>
+  <div class="dayhead"><h2>${cap(longDate(d))}${d === t ? ' · hoy' : ''}</h2>
+    ${Object.entries(TURNOS).map(([k, [l]]) => `<button class="turn ${tu.includes(k) ? 'on' : ''}" data-tu="${k}" aria-pressed="${tu.includes(k)}">${l}</button>`).join('')}
+    ${d !== t ? '<button class="btn sm" id="gotoday">Hoy</button>' : ''}</div>
+  ${tu.length || cs.length ? slotsHTML(d, tu, cs) : `<div class="card closedbox"><p>Este día está cerrado. Ábrelo con un toque:</p>
+    <div class="row" style="justify-content:center"><button class="btn pri" data-open="m">Mañana 9–15</button><button class="btn pri" data-open="t">Tarde 15–22</button><button class="btn" data-open="mt">Todo el día</button></div></div>`}
+  <p class="note" style="margin-top:12px">Toca una hora libre, escribe y guarda. Para vincular la cita con una ficha, tócala después.</p>`;
+}
+function slotsHTML(d, tu, cs) {
+  // Arriba, los huecos libres de un vistazo; debajo (o a la derecha en pantalla ancha), las citas ya dadas
+  const busyAt = m => cs.some(c => toMin(c.hora) <= m && toMin(c.hora) + c.dur > m);
+  const turns = ['m', 't'].filter(k => tu.includes(k));
+  const inT = (c, k) => toMin(c.hora) >= toMin(TURNOS[k][1]) && toMin(c.hora) < toMin(TURNOS[k][2]);
+  const free = turns.map(k => {
+    const [l, a, b] = TURNOS[k], arr = [];
+    for (let m = toMin(a); m < toMin(b); m += 20) if (!busyAt(m)) arr.push(toHM(m));
+    return `<div class="fg"><h3>${l} <span>${arr.length ? arr.length + (arr.length === 1 ? ' libre' : ' libres') : 'completo'}</span></h3>
+      ${arr.length ? `<div class="chips">${arr.map(h => `<button class="fs" data-free="${h}">${h}</button>`).join('')}</div>` : ''}</div>`;
+  }).join('');
+  const out = cs.filter(c => !turns.some(k => inT(c, k)));
+  const booked = cs.length ? `<ul class="slots">${turns.map(k => { const l = cs.filter(c => inT(c, k)); return l.length ? `<li class="sh">${TURNOS[k][0]}</li>` + l.map(c => citaRow(c)).join('') : ''; }).join('')}
+      ${out.length ? '<li class="sh">Fuera de turno</li>' + out.map(c => citaRow(c, true)).join('') : ''}</ul>` : '<p class="muted card">Todavía no hay citas este día.</p>';
+  return `<div class="daygrid"><section class="card freec"><h2>Huecos libres</h2>${free || '<p class="muted">No hay turnos abiertos.</p>'}</section>
+    <section><h2 class="bh">Citas dadas · ${cs.length}</h2>${booked}</section></div>`;
+}
+function citaRow(c, out) {
+  const p = c.pacienteId && pat(c.pacienteId);
+  return `<li class="slot busy ${c.dur > 20 ? 'long' : ''} ${out ? 'out' : ''}" data-c="${c.id}"><span class="t">${c.hora}</span>
+    <span class="x"><b>${esc(c.texto)}</b><span class="lk ${p ? 'ok' : ''}">${p ? `✓ Ficha: P${p.num} ${esc(p.nombre)}` : 'Sin vincular a ficha'}</span></span>
+    ${c.dur > 20 ? `<span class="du">${c.hora}–${toHM(toMin(c.hora) + c.dur)}</span>` : ''}</li>`;
+}
+function freeFrom(d, hm, ignoreId) {
+  // minutos libres seguidos desde hm (dentro del turno), máx 60
+  const tu = turnsOf(d), cs = citasOf(d).filter(c => c.id !== ignoreId), s = toMin(hm);
+  const end = Math.max(...tu.map(k => toMin(TURNOS[k][1]) <= s && s < toMin(TURNOS[k][2]) ? toMin(TURNOS[k][2]) : 0), s + 20);
+  let f = 0;
+  while (f < 60 && s + f < end && !cs.some(c => toMin(c.hora) < s + f + 20 && toMin(c.hora) + c.dur > s + f)) f += 20;
+  return f;
+}
+function bindAgenda() {
+  const box = $('#days'), on = box.querySelector('.on');
+  if (on) box.scrollLeft = on.offsetLeft - box.clientWidth / 2 + on.clientWidth / 2;
+  box.onclick = e => { const b = e.target.closest('[data-d]'); if (b) { V.day = b.dataset.d; keepScroll(render); } };
+  const gt = $('#gotoday'); if (gt) gt.onclick = () => { V.day = today(); render(); };
+  $$('[data-tu]').forEach(b => b.onclick = () => {
+    const k = b.dataset.tu, cur = turnsOf(V.day);
+    D.dias[V.day] = cur.includes(k) ? cur.filter(x => x !== k) : ['m', 't'].filter(x => x === k || cur.includes(x));
+    save(); keepScroll(render);
+  });
+  $$('[data-open]').forEach(b => b.onclick = () => { D.dias[V.day] = b.dataset.open.split(''); save(); keepScroll(render); });
+  $$('[data-free]').forEach(li => li.onclick = () => newCita(V.day, li.dataset.free));
+  $$('[data-c]').forEach(li => li.onclick = () => editCita(li.dataset.c));
+  $('#wkbtn').onclick = weekDlg;
+}
+function keepScroll(fn) { const y = scrollY; fn(); scrollTo(0, y); }
+function durSeg(max, cur) { return `<div class="seg" id="dur">${[20, 40, 60].map(n => `<button type="button" data-n="${n}" class="${n === cur ? 'on' : ''}" ${n > max ? 'disabled' : ''}>${n} min</button>`).join('')}</div>`; }
+function newCita(d, hm) {
+  const max = freeFrom(d, hm);
+  let dur = 20;
+  dlg(`<h2>${hm} · ${longDate(d)}</h2>
+    <form id="cf"><input id="ct" type="text" placeholder="Nombre, P975 o teléfono" autocomplete="off" enterkeyhint="done" style="font-size:18px;min-height:54px">
+    <label class="f">Duración</label>${durSeg(max, dur)}
+    <div class="acts"><button class="btn" type="button" data-x>Cancelar</button><button class="btn pri" type="submit" style="flex:1;min-height:52px;font-size:17px">Guardar cita</button></div></form>`, dl => {
+    const ct = dl.querySelector('#ct'); setTimeout(() => ct.focus(), 30);
+    dl.querySelectorAll('#dur button').forEach(b => b.onclick = () => { dur = +b.dataset.n; dl.querySelectorAll('#dur button').forEach(x => x.classList.toggle('on', x === b)); });
+    dl.querySelector('#cf').onsubmit = e => {
+      e.preventDefault();
+      const texto = ct.value.trim(); if (!texto) { ct.focus(); return; }
+      const c = { id: uid(), fecha: d, hora: hm, dur, texto, pacienteId: null, creada: new Date().toISOString() };
+      autoLink(c); D.citas.push(c); save(); dl.close(); keepScroll(render);
+      toast(`Cita guardada · ${hm}`, () => { D.citas = D.citas.filter(x => x !== c); save(); keepScroll(render); });
+    };
+  }, true);
+}
+function suggest(texto) {
+  const dq = digits(texto), words = norm(texto).split(/\s+/).filter(w => w.length > 2 && !/\d/.test(w));
+  const hm = /\b[ph](\d+)\b/i.exec(texto);
+  return D.pacientes.map(p => {
+    let s = 0;
+    if (hm && p.num === +hm[1]) s += 10;
+    if (dq.length >= 6 && digits(p.tel).includes(dq.slice(-9))) s += 6;
+    const n = norm(p.nombre); words.forEach(w => { if (n.split(/\s+/).some(x => x.startsWith(w))) s += 2; });
+    return { p, s };
+  }).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 5).map(x => x.p);
+}
+function editCita(id) {
+  const c = D.citas.find(x => x.id === id);
+  let dur = c.dur, link = c.pacienteId;
+  const max = freeFrom(c.fecha, c.hora, c.id);
+  dlg(`<h2>${c.hora} · ${longDate(c.fecha)}</h2>
+    <label class="f" for="et">Cita</label><input id="et" type="text" value="${esc(c.texto)}" autocomplete="off">
+    <label class="f">Duración</label>${durSeg(max, dur)}
+    <label class="f">Ficha del paciente</label><div id="lk"></div>
+    <div class="acts"><button class="btn del" id="cdel">Borrar cita</button><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="cok">Guardar</button></div>`, dl => {
+    const paintLink = () => {
+      const p = link && pat(link), box = dl.querySelector('#lk');
+      if (p) { box.innerHTML = `<div class="sugg"><button id="opf"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b><br><span class="pmeta">${esc(p.tel)} · abrir ficha</span></span></button></div><button class="btn sm" id="unl" style="margin-top:6px">Desvincular</button>`;
+        box.querySelector('#unl').onclick = () => { link = null; paintLink(); };
+        box.querySelector('#opf').onclick = () => { commit(); dl.close(); openPat(p.id); };
+        return; }
+      const s = suggest(dl.querySelector('#et').value);
+      box.innerHTML = (s.length ? '<p class="muted" style="font-size:14px">¿Es alguno de estos?</p>' : '<p class="muted" style="font-size:14px">No encuentro ninguna ficha parecida. Busca otra:</p>') +
+        `<div class="sugg">${s.map(p => `<button data-l="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b><br><span class="pmeta">${esc(p.tel)}</span></span></button>`).join('')}</div>
+        <input id="ls" type="search" placeholder="Buscar ficha por nombre, número o teléfono" style="margin-top:8px"><div class="sugg" id="lsr"></div>
+        <button class="btn sm" id="newp" style="margin-top:8px">+ Crear ficha nueva con esta cita</button>`;
+      box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { link = b.dataset.l; paintLink(); });
+      const ls = box.querySelector('#ls');
+      ls.oninput = () => {
+        const r = ls.value.trim() ? D.pacientes.filter(p => matches(p, ls.value)).slice(0, 5) : [];
+        box.querySelector('#lsr').innerHTML = r.map(p => `<button data-l="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b><br><span class="pmeta">${esc(p.tel)}</span></span></button>`).join('');
+        box.querySelectorAll('#lsr [data-l]').forEach(b => b.onclick = () => { link = b.dataset.l; paintLink(); });
+      };
+      box.querySelector('#newp').onclick = () => {
+        const tx = dl.querySelector('#et').value, tel = (tx.match(/[\d ]{9,}/) || [''])[0].trim();
+        const nombre = tx.replace(/[\d ]{9,}/, '').replace(/\b[ph]\d+\b/i, '').trim();
+        const np = { id: uid(), num: Math.max(0, ...D.pacientes.map(x => x.num)) + 1, nombre: nombre || 'Paciente nuevo', anio: null, tel, alergias: '', antecedentes: '', medicacion: '', visitas: [], marcas: [] };
+        D.pacientes.push(np); link = np.id; commit(); dl.close(); withPin(() => { V.pid = np.id; V.view = 'edit'; V.tab = 'pac'; render(); }); toast(`Ficha P${np.num} creada: complétala`);
+      };
+    };
+    paintLink();
+    dl.querySelector('#et').oninput = () => { if (!link) paintLink(); };
+    dl.querySelectorAll('#dur button').forEach(b => b.onclick = () => { dur = +b.dataset.n; dl.querySelectorAll('#dur button').forEach(x => x.classList.toggle('on', x === b)); });
+    const commit = () => { c.texto = dl.querySelector('#et').value.trim() || c.texto; c.dur = dur; c.pacienteId = link || null; save(); };
+    dl.querySelector('#cok').onclick = () => { commit(); dl.close(); keepScroll(render); toast('Cita guardada'); };
+    dl.querySelector('#cdel').onclick = () => { dl.close(); const i = D.citas.indexOf(c); D.citas.splice(i, 1); save(); keepScroll(render); toast('Cita borrada', () => { D.citas.push(c); save(); keepScroll(render); }); };
+  }, true);
+}
+function weekDlg() {
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const s = JSON.parse(JSON.stringify(D.semana));
+  dlg(`<h2>Semana tipo</h2><p class="muted" style="font-size:14px;margin-bottom:10px">Los turnos que se abren solos cada semana. Cualquier día lo puedes cambiar en la agenda con un toque.</p>
+    <div class="wk" id="wk"></div>
+    <div class="acts"><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="wok">Guardar</button></div>`, d => {
+    const paint = () => {
+      d.querySelector('#wk').innerHTML = order.map(i => `<span>${DOW[i]}</span>${['m', 't'].map(k => `<button class="turn ${(s[i] || []).includes(k) ? 'on' : ''}" data-i="${i}" data-k="${k}">${TURNOS[k][0]}</button>`).join('')}`).join('');
+      d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const i = b.dataset.i, k = b.dataset.k, c = s[i] || []; s[i] = c.includes(k) ? c.filter(x => x !== k) : ['m', 't'].filter(x => x === k || c.includes(x)); paint(); });
+    };
+    paint();
+    d.querySelector('#wok').onclick = () => { D.semana = s; save(); d.close(); keepScroll(render); toast('Semana tipo guardada'); };
+  });
+}
+
+
+/* ======= PIN: solo para abrir fichas. La agenda y el vínculo de citas funcionan sin PIN ======= */
+const LOCK_MIN = 10;
+function lockNow() { V.unlocked = false; if (V.tab === 'pac') V.view = 'list'; render(); toast('Fichas bloqueadas'); }
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { V.lastAct = Date.now(); }, { passive: true }));
+setInterval(() => { if (V.unlocked && Date.now() - V.lastAct > LOCK_MIN * 60000) { V.unlocked = false; if (V.tab === 'pac' && V.screen === 'app') { V.view = 'list'; render(); } } }, 20000);
+const keypad = () => `<div class="dots" id="dots"></div><div class="err" id="pinerr" style="text-align:center"></div>
+  <div class="pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button type="button" data-k="${k}" aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>`).join('')}</div>`;
+// Conecta un teclado numérico de 4 cifras; onDone(code) se llama al completar
+function bindKeypad(root, onDone) {
+  let code = '';
+  const paint = () => { root.querySelector('#dots').innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < code.length ? 'on' : ''}"></i>`).join(''); };
+  const press = k => { if (k === '⌫') code = code.slice(0, -1); else if (code.length < 4) code += k; paint(); if (code.length === 4) { const c = code; code = ''; setTimeout(paint, 200); onDone(c); } };
+  paint();
+  root.querySelectorAll('[data-k]').forEach(b => b.onclick = () => press(b.dataset.k));
+  return press;
+}
+async function checkPin(code) { return !!D.pin && (await Crypto.pinHash(code, D.pin.salt)) === D.pin.hash; }
+async function storePin(code) {
+  const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+  D.pin = { salt, hash: await Crypto.pinHash(code, salt) }; save();
+}
+function withPin(fn) {
+  if (V.unlocked) return fn();
+  if (!D.pin) return setPinDlg(fn);
+  dlg(`<h2>PIN para ver las fichas</h2><p class="muted" style="font-size:14px">Solo se pide una vez. La agenda no lo necesita.</p>
+    ${keypad()}<div class="acts"><button class="btn sm" id="forgot" type="button">He olvidado el PIN</button><span class="sp"></span><button class="btn" data-x>Cancelar</button></div>`, d => {
+    const press = bindKeypad(d, async c => {
+      if (await checkPin(c)) { V.unlocked = true; d.close(); fn(); }
+      else d.querySelector('#pinerr').textContent = 'PIN incorrecto';
+    });
+    d.addEventListener('keydown', e => { if (/^\d$/.test(e.key)) press(e.key); if (e.key === 'Backspace') press('⌫'); });
+    d.querySelector('#forgot').onclick = () => { d.close(); resetPin(); };
+  });
+}
+// Crear o cambiar el PIN (se escribe dos veces)
+function setPinDlg(after, title = 'Crea tu PIN') {
+  let first = null;
+  dlg(`<h2>${esc(title)}</h2><p class="muted" style="font-size:14px" id="pmsg">4 cifras. Se pedirá solo al abrir las fichas de los pacientes. Si lo olvidas, lo cambias entrando con tu cuenta de Google.</p>
+    ${keypad()}<div class="acts"><span class="sp"></span><button class="btn" data-x>Cancelar</button></div>`, d => {
+    const press = bindKeypad(d, async c => {
+      if (!first) { first = c; d.querySelector('#pmsg').textContent = 'Repítelo para confirmar.'; d.querySelector('#pinerr').textContent = ''; return; }
+      if (c !== first) { first = null; d.querySelector('#pmsg').textContent = 'No coincidían. Escríbelo otra vez.'; return; }
+      await storePin(c); V.unlocked = true; d.close(); toast('PIN guardado'); after && after();
+    });
+    d.addEventListener('keydown', e => { if (/^\d$/.test(e.key)) press(e.key); if (e.key === 'Backspace') press('⌫'); });
+  });
+}
+function resetPin() {
+  ask('Para poner un PIN nuevo, vuelve a entrar con tu cuenta de Google. Tus datos no se tocan.', 'Entrar con Google', async () => { await flushNow(); Auth.login('resetpin', Store.email); });
+}
+/* ======= estado de la copia en Drive (botón de la cabecera) ======= */
+function paintSync() {
+  const b = $('#syncb'); if (!b) return;
+  let t, cls;
+  if (Store.state === 'syncing') { t = '↻ Guardando'; cls = ''; }
+  else if (Store.state === 'auth' || !Auth.get()) { t = Store.dirty ? '⚠ Conectar' : 'Drive ⚠'; cls = 'warn'; }
+  else if (Store.state === 'error') { t = '⚠ Sin conexión'; cls = 'warn'; }
+  else if (Store.dirty) { t = '↻ Pendiente'; cls = ''; }
+  else { t = '✓ Drive'; cls = 'ok'; }
+  b.textContent = t; b.className = cls;
+}
+Store.on(paintSync);
+const hhmm = ts => { const d = new Date(ts); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+function accountDlg() {
+  const tok = !!Auth.get(), np = D.pacientes.filter(p => p.prueba).length;
+  const st = Store.state === 'error' ? 'No se ha podido conectar con Google Drive. Tus cambios están guardados en este dispositivo y se subirán solos cuando vuelva la conexión.'
+    : !tok ? (Store.dirty ? 'Hay cambios guardados solo en este dispositivo. Conéctate con Google para subirlos a Drive.' : 'La sesión de Google ha caducado (dura una hora). Conéctate para seguir sincronizando.')
+      : Store.dirty ? 'Subiendo los últimos cambios a Drive…' : `Todo guardado en tu Google Drive${Store.lastSync ? ' (' + (new Date(Store.lastSync).toDateString() === new Date().toDateString() ? 'hoy a las ' + hhmm(Store.lastSync) : fmt(iso(new Date(Store.lastSync)))) + ')' : ''}.`;
+  dlg(`<h2>Copia en Google Drive</h2><p>${st}</p><p class="muted" style="font-size:14px;margin-top:6px">Cuenta: ${esc(Store.email || '—')}</p>
+    <div class="menu">
+      ${tok ? '<button class="btn full" data-a="sync">Sincronizar ahora</button>' : '<button class="btn pri full" data-a="login">Conectar con Google</button>'}
+      <button class="btn full" data-a="lock">Bloquear fichas</button>
+      <button class="btn full" data-a="pin">Cambiar PIN</button>
+      <button class="btn full" data-a="install">Cómo instalarla en el móvil</button>
+      ${np ? `<button class="btn full del" data-a="delprueba">Borrar los ${np} pacientes de prueba y sus citas</button>` : '<button class="btn full" data-a="prueba">Añadir pacientes de prueba</button>'}
+    </div>
+    <p class="muted" style="font-size:13px;margin-top:10px">Los datos van cifrados, en este dispositivo y en tu Google Drive. Versión ${APP_VERSION}.</p>
+    <div class="acts"><span class="sp"></span><button class="btn" data-x>Cerrar</button></div>`, d => {
+    d.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+      const a = b.dataset.a; d.close();
+      if (a === 'sync') doSync(true);
+      else if (a === 'login') { await flushNow(); Auth.login('login', Store.email); }
+      else if (a === 'lock') lockNow();
+      else if (a === 'pin') withPin(() => setPinDlg(null, 'Nuevo PIN'));
+      else if (a === 'install') installDlg();
+      else if (a === 'prueba') { const n = sample(D); save(); render(); toast(`${n} pacientes de prueba añadidos`); }
+      else if (a === 'delprueba') ask(`¿Borrar los ${np} pacientes de prueba y sus citas de prueba? Los pacientes que hayas creado tú no se tocan.`, 'Borrar', () => {
+        const ids = new Set(D.pacientes.filter(p => p.prueba).map(p => p.id));
+        D.pacientes = D.pacientes.filter(p => !p.prueba);
+        D.citas = D.citas.filter(c => !c.prueba).map(c => ids.has(c.pacienteId) ? { ...c, pacienteId: null } : c);
+        V.view = 'list'; save(); render(); toast('Pacientes de prueba borrados');
+      });
+    });
+  });
+}
+function installDlg() {
+  infoDlg(`<h2>Instalarla en el móvil</h2>
+    <p><b>iPhone:</b> abre esta página en <b>Safari</b>, pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba) y elige <b>Añadir a pantalla de inicio</b>.</p>
+    <p style="margin-top:8px"><b>Android:</b> en Chrome, pulsa el menú ⋮ y elige <b>Instalar aplicación</b>.</p>
+    <p style="margin-top:8px"><b>Portátil:</b> en Chrome o Edge, pulsa el icono de instalar de la barra de direcciones.</p>`);
+}
+function infoDlg(html) { dlg(html + '<div class="acts"><span class="sp"></span><button class="btn pri" data-x>Entendido</button></div>'); }
+
+/* ======= pantallas de entrada ======= */
+function renderGate() {
+  setTop('Clínica podológica', '', '');
+  const m = $('#main'); const s = V.screen;
+  const box = inner => `<div class="gate"><svg class="glogo" viewBox="0 0 64 64" aria-hidden="true">${LOGO}</svg>${inner}</div>`;
+  if (s === 'boot' || s === 'connecting') m.innerHTML = box(`<p class="muted">${s === 'boot' ? 'Abriendo…' : 'Conectando con tu Google Drive…'}</p>`);
+  else if (s === 'welcome') {
+    m.innerHTML = box(`<h2>Pacientes y agenda</h2>
+      <p>Entra con tu cuenta de Google. Tus datos se guardan cifrados en este dispositivo y en tu Google Drive, y solo tú puedes abrirlos.</p>
+      ${V.gateMsg ? `<p class="err">${esc(V.gateMsg)}</p>` : ''}
+      <button class="btn pri full gbtn" id="glogin">Entrar con Google</button>
+      <p class="muted" style="font-size:14px">Si es la primera vez, Google te avisará de que la app no está verificada: es normal, porque es tuya. Pulsa <b>Continuar</b>.</p>`);
+    $('#glogin').onclick = () => Auth.login('login');
+  } else if (s === 'error') {
+    m.innerHTML = box(`<h2>No se ha podido conectar</h2><p class="err">${esc(V.gateMsg)}</p><button class="btn pri full" id="retry">Volver a intentarlo</button>`);
+    $('#retry').onclick = () => { Auth.clear(); V.screen = 'welcome'; V.gateMsg = ''; render(); };
+  } else if (s === 'config') m.innerHTML = box(`<h2>Falta configurar Google</h2><p>Falta el identificador de Google en el archivo <b>config.js</b>.</p>`);
+}
+
+/* ======= arranque ======= */
+function migrate(d) {
+  d = Object.assign(emptyData(), d);
+  if (!d.legend.length) d.legend = LEGEND0.map(l => ({ ...l }));
+  return d;
+}
+function enterApp() { V.screen = 'app'; V.tab = 'age'; render(); paintSync(); }
+async function boot() {
+  render();
+  if ((!CFG.googleClientId || CFG.googleClientId.includes('PEGAR')) && !DEV) { V.screen = 'config'; return render(); }
+  const red = Auth.takeRedirect();
+  let local = null;
+  try { local = await Store.loadLocal(); } catch (e) { console.warn(e); }
+  if (red && red.error) { V.gateMsg = red.error === 'access_denied' ? 'Has cancelado la entrada con Google.' : 'Google no ha dejado entrar (' + red.error + ').'; }
+  if (local) {
+    D = migrate(local); snapshot(D); enterApp();
+    if (red && !red.error && Store.email) {
+      try {
+        const e = await Drive.email();
+        if (e.toLowerCase() !== Store.email.toLowerCase()) { Auth.clear(); paintSync(); infoDlg(`<h2>Otra cuenta</h2><p>Has entrado con <b>${esc(e)}</b>, pero esta app guarda los datos en <b>${esc(Store.email)}</b>. Vuelve a conectar con esa cuenta.</p>`); return; }
+        if (red.purpose === 'resetpin') setPinDlg(null, 'Nuevo PIN');
+      } catch (e) { console.warn(e); }
+    }
+    doSync();
+    return;
+  }
+  if (!Auth.get()) { V.screen = 'welcome'; return render(); }
+  V.screen = 'connecting'; render();
+  try {
+    await Store.connect();
+    D = migrate(emptyData()); snapshot(D);
+    const r = await Store.sync(JSON.parse(JSON.stringify(D)));
+    if (!r) throw new Error(Store.err || 'Error de conexión');
+    D = migrate(r.data);
+    snapshot(r.data); stampChanges(D);
+    await Store.saveLocal(D); await Store.saveMeta();
+    enterApp();
+    if (!D.pin) setPinDlg(null, 'Crea tu PIN');
+    if (Store.dirty) doSync();
+  } catch (e) {
+    console.warn(e); await IDB.del('key').catch(() => { });
+    V.screen = 'error'; V.gateMsg = e.message; render();
+  }
+}
+// sincroniza de vez en cuando y al volver a la app
+setInterval(() => { if (V.screen === 'app' && Auth.get() && (Store.dirty || Date.now() - (Store.lastSync || 0) > 120000)) doSync(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && V.screen === 'app') doSync(); else flushNow(); });
+window.addEventListener('online', () => { if (V.screen === 'app') doSync(); });
+window.addEventListener('pagehide', () => { flushNow(); });
+$('#syncb').onclick = accountDlg;
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+if (DEV) window.__app = { doSync, paintSync, get D() { return D; } };
+boot();
+}
