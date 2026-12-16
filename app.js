@@ -1,4 +1,4 @@
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.2';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -344,9 +344,11 @@ function fichaHTML() {
       </div>
     </div>`;
 }
-/* Desde la 1.3.1 los pies se ven de frente a las plantas (derecho a la izquierda). Las marcas antiguas
-   se pasan al otro dibujo (reflejo exacto) para que sigan en su pie; se marcan con v2 para hacerlo una sola vez. */
-function fixMarks(d) { d.pacientes.forEach(p => (p.marcas || []).forEach(m => { if (!m.v2) { m.x = W - m.x; m.v2 = 1; } })); return d; }
+/* Desde la 1.3.2 las etiquetas dicen Derecho a la izquierda e Izquierdo a la derecha (vista de frente a las plantas).
+   Las marcas NO se mueven: se quedan donde estaban en el dibujo. Solo su texto de zona cambia de pie para cuadrar con la etiqueta.
+   (La 1.3.1 las había movido al otro dibujo, marcadas con v2: aquí vuelven a su sitio.) Se hace una sola vez por marca (v3). */
+const swapPie = z => String(z || '').replace(/pie (izq|dcho)\./, (_, a) => a === 'izq' ? 'pie dcho.' : 'pie izq.');
+function fixMarks(d) { d.pacientes.forEach(p => (p.marcas || []).forEach(m => { if (!m.v3) { if (m.v2) m.x = W - m.x; delete m.v2; m.zona = swapPie(m.zona); m.v3 = 1; } })); return d; }
 /* --- dibujo del pie (rectangular, como el boceto). Coordenadas del pie izquierdo; el derecho es su reflejo --- */
 const W = 400, H = 400;
 const TOES = [{ n: 1, x: 156, w: 32, top: 30 }, { n: 2, x: 123, w: 20, top: 50 }, { n: 3, x: 90, w: 20, top: 54 }, { n: 4, x: 57, w: 20, top: 60 }, { n: 5, x: 24, w: 20, top: 66 }];
@@ -514,7 +516,7 @@ function bindMap() {
       d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
         d.close();
         const add = t => {
-          const m = { id: uid(), tipo: t, x, y, zona: zn, fecha: today(), resuelta: null, v2: 1 };
+          const m = { id: uid(), tipo: t, x, y, zona: zn, fecha: today(), resuelta: null, v3: 1 };
           p.marcas.push(m); save(); refreshMap();
           toast(`${typ(t).nombre}: ${zn}`, () => { p.marcas = p.marcas.filter(q => q !== m); save(); refreshMap(); });
         };

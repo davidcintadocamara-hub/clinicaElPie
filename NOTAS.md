@@ -1,6 +1,6 @@
 # Notas del proyecto: app de la clínica podológica
 
-Última versión: **1.3.1** (16/12/2026).
+Última versión: **1.3.2** (16/12/2026).
 
 ## Dónde está todo
 - **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
@@ -27,7 +27,7 @@
 - Agenda: turnos de mañana 9–15 y tarde 15–22, huecos de 20 min, huecos libres como botones. Una cita se escribe rápido (nombre, teléfono o P975) y se vincula a la ficha después.
 - Cada día (y cada día de la «Semana tipo») tiene **Mañana / Tarde / Cerrado**. Un día cerrado no ofrece huecos ni citas sin hora; si ya tenía citas, avisa y no las borra.
 - **Citas sin hora** (sobre todo papilomas: el paciente se pasa cuando puede y se le atiende en un hueco): van en la tarjeta «Sin hora» del día, no ocupan hueco. Se guardan con `hora: ''`.
-- Pies vistos **de frente a las plantas, como el paciente tumbado en la camilla**: el pie derecho se dibuja a la izquierda y el izquierdo a la derecha (los dedos gordos hacia el centro). Las marcas anteriores a la 1.3.1 se pasaron solas al dibujo de su pie (campo `v2` en cada marca).
+- Pies vistos **de frente a las plantas, como el paciente tumbado en la camilla**: el pie derecho se dibuja a la izquierda y el izquierdo a la derecha (los dedos gordos hacia el centro). **Las marcas no se mueven nunca de su sitio en el dibujo** (decisión de David): en la 1.3.2 solo se intercambiaron las etiquetas y, para que cuadre, el texto «pie izq./pie dcho.» de las marcas antiguas (una sola vez, campo `v3`).
 - Pie rectangular, con uñas, dedos, **zonas entre los dedos**, metatarsales, mediopié y talón. Patologías con forma y color (Heloma, Uña clavada, Papiloma, Onicomicosis, Silicona, Cirugía, Hiperhidrosis, Úlcera, Grieta) y se pueden añadir más. Resuelta = gris.
 - Motivos de visita: Quiropodia, Exploración, Revisión, Cirugía, Otra. En «Otra» se puede escribir qué ha sido (silicona, plantillas…).
 - **Cobros:** solo Quiropodia (27 €) y Revisión (15 €) tienen precio fijo; el resto se puede configurar en el menú Drive → «Precios de los tratamientos». Todo importe se puede cambiar a mano en cada visita. **Sin forma de pago y sin facturas** (decisión de David).
@@ -45,7 +45,8 @@
 - **1.2.2**: informe PDF de verdad y con diseño (antes el botón no hacía nada en el iPhone).
 - **1.2.3**: la app se ve siempre en modo claro, aunque el móvil esté en modo oscuro.
 - **1.3.0**: opción «Cerrado» en el día y en la semana tipo; citas sin hora.
-- **1.3.1**: etiquetas Derecho/Izquierdo invertidas (vista de frente a las plantas); las marcas ya hechas siguen en su pie.
+- **1.3.1**: etiquetas Derecho/Izquierdo invertidas, pero movía las marcas al otro dibujo (error, David no lo quería).
+- **1.3.2**: las marcas vuelven a su sitio; solo cambian las etiquetas y el texto de zona.
 
 ## Pendiente de comprobar
 - El informe PDF en un iPhone real (en la app instalada): probado solo en un móvil simulado.
