@@ -1,4 +1,4 @@
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -113,6 +113,7 @@ function sample(d0) {
     C(-1, '18:20', 'P552 Delia'), C(-1, '19:20', 'Jorge 882'), C(-1, '19:40', 'salvador P1082'),
     C(2, '09:00', 'P1082 salvador cirugía', 60), C(2, '10:00', 'Rosa'), C(3, '10:20', 'P975 Amanda revisión')];
   const free = ps.filter(p => !d0.pacientes.some(x => x.num === p.num));
+  fixMarks({ pacientes: free });
   d0.pacientes.push(...free); d0.citas.push(...citas);
   citas.forEach(c => autoLink(c, d0));
   return free.length;
@@ -147,7 +148,7 @@ async function doSync(manual) {
     return;
   }
   if (stampChanges(D)) Store.dirty = true;          // cambios hechos mientras se sincronizaba
-  D = mergeData(D, r.data); snapshot(D);
+  D = fixMarks(mergeData(D, r.data)); snapshot(D);
   await Store.saveLocal(D); await Store.saveMeta();
   if (Store.dirty) { clearTimeout(syncT); syncT = setTimeout(doSync, 1500); }
   if (r.remote) softRender();
@@ -343,6 +344,9 @@ function fichaHTML() {
       </div>
     </div>`;
 }
+/* Desde la 1.3.1 los pies se ven de frente a las plantas (derecho a la izquierda). Las marcas antiguas
+   se pasan al otro dibujo (reflejo exacto) para que sigan en su pie; se marcan con v2 para hacerlo una sola vez. */
+function fixMarks(d) { d.pacientes.forEach(p => (p.marcas || []).forEach(m => { if (!m.v2) { m.x = W - m.x; m.v2 = 1; } })); return d; }
 /* --- dibujo del pie (rectangular, como el boceto). Coordenadas del pie izquierdo; el derecho es su reflejo --- */
 const W = 400, H = 400;
 const TOES = [{ n: 1, x: 156, w: 32, top: 30 }, { n: 2, x: 123, w: 20, top: 50 }, { n: 3, x: 90, w: 20, top: 54 }, { n: 4, x: 57, w: 20, top: 60 }, { n: 5, x: 24, w: 20, top: 66 }];
@@ -365,7 +369,7 @@ function foot(side) {
   return side === 'L' ? `<g>${g}</g>` : `<g transform="translate(${W},0) scale(-1,1)">${g}</g>`;
 }
 function zone(z, n, side, lx, ly) {
-  const pie = side === 'L' ? 'pie izq.' : 'pie dcho.';
+  const pie = side === 'L' ? 'pie dcho.' : 'pie izq.';   // vista de frente a las plantas, paciente tumbado: el pie derecho queda a la izquierda
   if (z === 'una') return `Uña ${ORD[n]} dedo ${pie}`;
   if (z === 'dedo') return `${ORD[n]} dedo ${pie}`;
   if (z === 'inter') return `Entre ${ORD[n]} y ${ORD[+n + 1]} dedo ${pie}`;
@@ -378,7 +382,7 @@ function mapHTML(p) {
   const used = [...new Set(p.marcas.map(m => m.tipo))];
   return `<h2>Pies <span class="muted" style="font-weight:500;font-size:14px">· toca una zona para marcar</span></h2>
     <svg class="feet" id="feet" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dibujo de los dos pies">
-      <text x="115" y="18">Izquierdo</text><text x="285" y="18">Derecho</text>
+      <text x="115" y="18">Derecho</text><text x="285" y="18">Izquierdo</text>
       ${foot('L')}${foot('R')}
       ${ms.map(m => `<g class="mk" data-k="${m.id}"><circle cx="${m.x}" cy="${m.y}" r="13" fill="transparent"/>${shape(typ(m.tipo).forma, m.x, m.y, 9, m.resuelta ? '#9e9e9e' : typ(m.tipo).color)}</g>`).join('')}
     </svg>
@@ -510,7 +514,7 @@ function bindMap() {
       d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
         d.close();
         const add = t => {
-          const m = { id: uid(), tipo: t, x, y, zona: zn, fecha: today(), resuelta: null };
+          const m = { id: uid(), tipo: t, x, y, zona: zn, fecha: today(), resuelta: null, v2: 1 };
           p.marcas.push(m); save(); refreshMap();
           toast(`${typ(t).nombre}: ${zn}`, () => { p.marcas = p.marcas.filter(q => q !== m); save(); refreshMap(); });
         };
@@ -1137,7 +1141,7 @@ function renderGate() {
 function migrate(d) {
   d = Object.assign(emptyData(), d);
   if (!d.legend.length) d.legend = LEGEND0.map(l => ({ ...l }));
-  return d;
+  return fixMarks(d);
 }
 function enterApp() { V.screen = 'app'; V.tab = 'age'; render(); paintSync(); }
 async function boot() {
