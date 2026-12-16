@@ -1,4 +1,4 @@
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.3.3';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -279,7 +279,7 @@ function papRowsHTML() {
       <div class="pacts">${p.tel ? `<a class="btn sm" href="tel:${esc(digits(p.tel))}">Llamar</a>` : ''}<button class="btn sm pri" data-cita="${p.id}">Dar cita</button></div></li>`).join('')}</ul>`;
 }
 function rowsHTML() {
-  const l = D.pacientes.filter(p => matches(p, V.q)).sort((a, b) => norm(a.nombre).localeCompare(norm(b.nombre)));
+  const l = D.pacientes.filter(p => matches(p, V.q)).sort((a, b) => a.num - b.num);
   if (!D.pacientes.length) return `<p class="empty">Todavía no hay pacientes. Pulsa <b>+ Nuevo paciente</b> para crear el primero.</p>`;
   if (!l.length) return `<p class="empty">Ningún paciente coincide con «${esc(V.q)}».</p>`;
   return `<ul class="plist">${l.map(p => {

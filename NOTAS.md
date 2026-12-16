@@ -1,6 +1,6 @@
 # Notas del proyecto: app de la clínica podológica
 
-Última versión: **1.3.2** (16/12/2026).
+Última versión: **1.3.3** (16/12/2026).
 
 ## Dónde está todo
 - **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
@@ -23,7 +23,7 @@
 - Los datos no se pueden perder: se guardan al instante en el dispositivo y se suben a Drive solos. Varios dispositivos se combinan registro a registro (gana el cambio más reciente de cada paciente, visita, cita…).
 - **Nunca bloquear a David mientras atiende o da citas.** Google da permisos de 1 hora; la app los renueva sola al abrirla o volver a ella, nunca con una ventana abierta ni escribiendo. Si Google pide entrar a mano, solo aparece «⚠ Conectar» arriba y todo sigue guardándose en el dispositivo.
 - La app abre en la **Agenda**, sin PIN. El **PIN** (4 cifras) solo protege fichas de pacientes, «Papilomas en curso» y la Caja; se bloquea tras 10 minutos sin uso. Si se olvida, se cambia entrando con Google (los datos no se tocan).
-- Nº de paciente automático con prefijo **P** (P975).
+- Nº de paciente automático con prefijo **P** (P975). La lista de pacientes va **ordenada por número** (P1, P2, P3…).
 - Agenda: turnos de mañana 9–15 y tarde 15–22, huecos de 20 min, huecos libres como botones. Una cita se escribe rápido (nombre, teléfono o P975) y se vincula a la ficha después.
 - Cada día (y cada día de la «Semana tipo») tiene **Mañana / Tarde / Cerrado**. Un día cerrado no ofrece huecos ni citas sin hora; si ya tenía citas, avisa y no las borra.
 - **Citas sin hora** (sobre todo papilomas: el paciente se pasa cuando puede y se le atiende en un hueco): van en la tarjeta «Sin hora» del día, no ocupan hueco. Se guardan con `hora: ''`.
@@ -47,6 +47,7 @@
 - **1.3.0**: opción «Cerrado» en el día y en la semana tipo; citas sin hora.
 - **1.3.1**: etiquetas Derecho/Izquierdo invertidas, pero movía las marcas al otro dibujo (error, David no lo quería).
 - **1.3.2**: las marcas vuelven a su sitio; solo cambian las etiquetas y el texto de zona.
+- **1.3.3**: lista de pacientes ordenada por número de paciente.
 
 ## Pendiente de comprobar
 - El informe PDF en un iPhone real (en la app instalada): probado solo en un móvil simulado.
