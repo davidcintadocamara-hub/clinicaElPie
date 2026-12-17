@@ -1,4 +1,4 @@
-const APP_VERSION = '1.4.7';
+const APP_VERSION = '1.4.8';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -893,7 +893,7 @@ function editCita(id) {
   const max = c.hora ? freeFrom(c.fecha, c.hora, c.id) : 20;
   dlg(`<h2>${c.hora || 'Sin hora'} · ${longDate(c.fecha)}</h2>
     <label class="f" for="et">Cita</label><input id="et" type="text" value="${esc(c.texto)}" autocomplete="off">
-    <button type="button" class="btn sm" id="cmv" style="margin-top:8px">📅 Cambiar día/hora</button>
+
     <label class="f">Ficha del paciente</label><div id="lk"></div>
     ${c.hora ? `<label class="f">Duración</label>${durSeg(max, dur)}` : ''}
     <label class="f">Estado</label><div class="states" id="cst">${[['pend', 'Pendiente'], ['ok', '✓ Atendida'], ['no', 'No vino']].map(([k, l]) => `<button type="button" data-st="${k}" class="${k === est ? 'on ' + k : ''}">${l}</button>`).join('')}</div>
@@ -930,6 +930,9 @@ function editCita(id) {
     dl.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { est = b.dataset.st; dl.querySelectorAll('[data-st]').forEach(x => x.className = x === b ? 'on ' + est : ''); });
     const est0 = est;
     const commit = () => { c.texto = dl.querySelector('#et').value.trim() || c.texto; c.dur = dur; c.pacienteId = link || null; if (est !== est0) c.estado = est; save(); };
+    // «Cambiar día/hora» en la franja de arriba (la de «Ocultar teclado»), siempre visible
+    const kb = dl.querySelector('.kb'); kb.classList.add('keep');
+    kb.insertAdjacentHTML('afterbegin', '<button type="button" class="btn sm" id="cmv">📅 Cambiar día/hora</button>');
     dl.querySelector('#cmv').onclick = () => { commit(); dl.close(); V.moving = c.id; V.prefill = null; V.tab = 'age'; render(); scrollTo(0, 0); };
     dl.querySelector('#cok').onclick = () => { commit(); dl.close(); keepScroll(render); toast('Cita guardada'); };
     dl.querySelector('#cdel').onclick = () => { dl.close(); const i = D.citas.indexOf(c); D.citas.splice(i, 1); save(); keepScroll(render); toast('Cita borrada', () => { D.citas.push(c); save(); keepScroll(render); }); };
