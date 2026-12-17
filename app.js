@@ -1,4 +1,4 @@
-const APP_VERSION = '1.3.6';
+const APP_VERSION = '1.4.0';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -90,7 +90,8 @@ function sample(d0) {
   ps[2].marcas.push({ id: uid(), tipo: 'papiloma', x: 70, y: 170, zona: '5ª cabeza metatarsal pie izq.', fecha: addDays(t, -30), resuelta: null });
   ps[2].marcas.push({ id: uid(), tipo: 'papiloma', x: 100, y: 330, zona: 'Talón pie izq.', fecha: addDays(t, -30), resuelta: null });
   ps[1].visitas.push({ id: uid(), fecha: addDays(t, -1), motivos: ['quiropodia'], tratamiento: '', cobros: { quiropodia: 27 } });
-  ps[4].visitas.push({ id: uid(), fecha: addDays(t, -1), motivos: ['revision'], tratamiento: 'Revisión de heloma.', cobros: { revision: 15 } });
+  ps[4].domicilio = true; ps[4].direccion = 'Calle Sol 5, Barriada El Puente';
+  ps[4].visitas.push({ id: uid(), fecha: addDays(t, -1), motivos: ['revision', 'quiropodia'], tratamiento: 'Revisión de heloma en casa.', cobros: { domicilio: 35 } });
   ps[6].visitas.push({ id: uid(), fecha: addDays(t, -3), motivos: ['quiropodia', 'otra'], tratamiento: 'Toma de molde.', cobros: { quiropodia: 27, otra: 60 }, otra: 'Plantillas' });
   a.marcas.push({ id: uid(), tipo: 'papiloma', x: 290, y: 330, zona: 'Talón pie dcho.', fecha: addDays(t, -84), resuelta: addDays(t, -14) });
   a.marcas.push({ id: uid(), tipo: 'papiloma', x: 318, y: 306, zona: 'Talón pie dcho.', fecha: addDays(t, -42), resuelta: null });
@@ -268,7 +269,7 @@ function matches(p, q) {
 }
 function listHTML() {
   const n = papList().length;
-  return `<div class="seg2" role="tablist"><button data-seg="all" class="${V.seg === 'all' ? 'on' : ''}">Todos</button><button data-seg="pap" class="${V.seg === 'pap' ? 'on' : ''}">Papilomas en curso${n ? ' · ' + n : ''}</button></div>
+  return `<div class="seg2" role="tablist"><button data-seg="all" class="${V.seg === 'all' ? 'on' : ''}">Todos</button><button data-seg="dom" class="${V.seg === 'dom' ? 'on' : ''}">🏠 Domicilios</button><button data-seg="pap" class="${V.seg === 'pap' ? 'on' : ''}">Papilomas${n ? ' · ' + n : ''}</button></div>
     ${V.seg === 'pap' ? `<div id="pl">${papRowsHTML()}</div>` : `<div class="search"><input id="q" type="search" placeholder="Nombre, nº de paciente (P975) o teléfono" value="${esc(V.q)}" autocomplete="off" enterkeyhint="search"></div>
     <button class="btn pri full" id="new" style="min-height:50px;margin-bottom:12px">+ Nuevo paciente</button>
     <div id="pl">${rowsHTML()}</div>`}`;
@@ -295,9 +296,9 @@ function papRowsHTML() {
       <div class="pacts">${p.tel ? `<a class="btn sm" href="tel:${esc(digits(p.tel))}">Llamar</a>` : ''}<button class="btn sm pri" data-cita="${p.id}">Dar cita</button></div></li>`).join('')}</ul>`;
 }
 function rowsHTML() {
-  const l = D.pacientes.filter(p => matches(p, V.q)).sort((a, b) => a.num - b.num);
+  const l = D.pacientes.filter(p => matches(p, V.q) && (V.seg !== 'dom' || p.domicilio)).sort((a, b) => a.num - b.num);
   if (!D.pacientes.length) return `<p class="empty">Todavía no hay pacientes. Pulsa <b>+ Nuevo paciente</b> para crear el primero.</p>`;
-  if (!l.length) return `<p class="empty">Ningún paciente coincide con «${esc(V.q)}».</p>`;
+  if (!l.length) return V.seg === 'dom' && !V.q ? '<p class="empty">Todavía no hay pacientes de domicilio. Se marcan en Editar ficha.</p>' : `<p class="empty">Ningún paciente coincide con «${esc(V.q)}».</p>`;
   return `<ul class="plist">${l.map(p => {
     const lv = p.visitas.reduce((m, v) => v.fecha > m ? v.fecha : m, '');
     const t = today(), cs = D.citas.filter(c => c.pacienteId === p.id);
@@ -305,12 +306,12 @@ function rowsHTML() {
     const lc = cs.filter(c => c.fecha < t).reduce((m, c) => c.fecha > m ? c.fecha : m, '');
     const last = [lv, lc].sort().pop();
     const cita = nx ? `<span class="pnext">Cita: ${nx.fecha === t ? 'hoy' : fmt(nx.fecha).slice(0, 5)}${nx.hora ? ' ' + nx.hora : ' (sin hora)'}</span>` : '';
-    return `<li><button data-p="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><span class="pname">${esc(p.nombre)}</span><br><span class="pmeta">${[p.anio ? ageOf(p.anio) + ' años' : '', esc(p.tel), last ? 'último día ' + fmt(last) : 'aún no ha venido'].filter(Boolean).join(' · ')}</span>${cita ? '<br>' + cita : ''}</span>${p.alergias && V.unlocked ? '<span class="al">⚠ Alergias</span>' : ''}</button></li>`;
+    return `<li><button data-p="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><span class="pname">${esc(p.nombre)}</span>${p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : ''}<br><span class="pmeta">${[p.anio ? ageOf(p.anio) + ' años' : '', esc(p.tel), last ? 'último día ' + fmt(last) : 'aún no ha venido'].filter(Boolean).join(' · ')}</span>${cita ? '<br>' + cita : ''}</span>${p.alergias && V.unlocked ? '<span class="al">⚠ Alergias</span>' : ''}</button></li>`;
   }).join('')}</ul>`;
 }
 function bindList() {
   const lb = $('#lockb'); if (lb) lb.onclick = lockNow;
-  $$('[data-seg]').forEach(b => b.onclick = () => { if (b.dataset.seg === 'pap') withPin(() => { V.seg = 'pap'; render(); }); else { V.seg = 'all'; render(); } });
+  $$('[data-seg]').forEach(b => b.onclick = () => { const g = b.dataset.seg; if (g === 'pap') withPin(() => { V.seg = 'pap'; render(); }); else { V.seg = g; render(); } });
   $('#pl').onclick = e => {
     const c = e.target.closest('[data-cita]');
     if (c) { const p = pat(c.dataset.cita); V.prefill = { texto: `P${p.num} ${p.nombre}`, nombre: p.nombre }; V.tab = 'age'; render(); scrollTo(0, 0); return; }
@@ -332,15 +333,17 @@ function openPat2(id) {
 
 /* ======= PACIENTES: ficha ======= */
 const MOTIVOS = [['quiropodia', 'Quiropodia'], ['exploracion', 'Exploración'], ['revision', 'Revisión'], ['cirugia', 'Cirugía'], ['otra', 'Otra']];
-const motName = k => (MOTIVOS.find(m => m[0] === k) || [, k])[1];
+const motName = k => k === 'domicilio' ? 'Domicilio' : (MOTIVOS.find(m => m[0] === k) || [, k])[1];
 // «Otra» puede llevar escrito qué ha sido (silicona, plantilla…)
-const conName = (k, v) => k === 'otra' && v && v.otra ? cap(v.otra) : motName(k);
+const conName = (k, v) => k === 'domicilio' ? 'Domicilios' : k === 'otra' && v && v.otra ? cap(v.otra) : motName(k);
 function fichaHTML() {
   const p = pat(V.pid);
   setTop(p.nombre, `${p.anio ? ageOf(p.anio) + ' años · ' : ''}P${p.num} · ${esc(p.tel || 'sin teléfono')}`, `<button id="edit">Editar</button>`, true);
   const v = curVisit(p);
   const nxt = D.citas.filter(c => c.pacienteId === p.id && c.fecha >= today()).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora))[0];
+  const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.direccion || '');
   return `<section class="card"><div class="facts">
+      ${p.domicilio ? `<div class="domf"><b>🏠 Domicilio</b>${p.direccion ? `${esc(p.direccion)} · <a href="${mapsUrl}" target="_blank" rel="noopener">Abrir en Mapas</a>` : '<span class="muted">Sin dirección: añádela en Editar</span>'}</div>` : ''}
       ${p.alergias ? `<div class="alg"><b>Alergias</b>${esc(p.alergias)}</div>` : ''}
       <div><b>Antecedentes</b>${esc(p.antecedentes) || '<span class="muted">—</span>'}</div>
       <div><b>Medicación</b>${esc(p.medicacion) || '<span class="muted">—</span>'}</div>
@@ -419,6 +422,8 @@ const visitTotal = v => r2(Object.values(v.cobros || {}).reduce((s, n) => s + (n
 const papOf = (p, v) => (v && v.papId && (p.paps || []).find(x => x.id === v.papId)) || papOpen(p);
 function cobroHTML(p, v) {
   const pp = papOf(p, v), cob = v.cobros || {};
+  // Domicilio: un solo precio (35 € por defecto) haga lo que haga, papilomas incluidos
+  if (p.domicilio) return `<h2>Cobro de hoy <span class="dom">🏠 Domicilio</span></h2>${v.motivos.length ? `<div class="cl"><label for="co-domicilio">Domicilio <span class="muted" style="font-weight:500">(${v.motivos.map(k => conName(k, v)).join(', ').toLowerCase()})</span></label><span class="eu"><input id="co-domicilio" data-co="domicilio" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${numTxt(cob.domicilio)}">€</span></div>${v.motivos.includes('otra') ? `<div class="cl"><input id="co-otra" class="otx" type="text" autocomplete="off" placeholder="Otra: ¿qué ha sido?" value="${esc(v.otra || '')}"></div>` : ''}<div class="ctot"><span>Total</span><b id="ctot">${eur(visitTotal(v))}</b></div>` : '<p class="muted" style="font-size:14px">Marca el motivo de la visita y aparece el precio del domicilio. Lo puedes cambiar.</p>'}`;
   const lines = v.motivos.map(k => `<div class="cl">${k === 'otra' ? `<input id="co-otra" class="otx" type="text" autocomplete="off" placeholder="Otra: ¿qué ha sido?" value="${esc(v.otra || '')}" aria-label="Qué ha sido">` : `<label for="co-${k}">${motName(k)}</label>`}<span class="eu"><input id="co-${k}" data-co="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="—" value="${numTxt(cob[k])}">€</span></div>`);
   if (pp) {
     const left = r2(Math.max(0, pp.total - papPaid(p, pp) + (v.papId === pp.id ? v.pagoPap || 0 : 0)));
@@ -498,7 +503,9 @@ function saveVisit() {
   let v = p.visitas.find(x => x.id === V.visitId);
   // importes: los escritos se respetan; un motivo recién marcado toma su precio de Tarifas
   const typed = {}; $$('#cobro [data-co]').forEach(i => typed[i.dataset.co] = money(i.value));
-  const cobros = {}; motivos.forEach(k => { const n = k in typed ? typed[k] : tarifa(k); if (n != null) cobros[k] = n; });
+  const cobros = {};
+  if (p.domicilio) { if (motivos.length) { const n = 'domicilio' in typed ? typed.domicilio : tarifa('domicilio'); if (n != null) cobros.domicilio = n; } }
+  else motivos.forEach(k => { const n = k in typed ? typed[k] : tarifa(k); if (n != null) cobros[k] = n; });
   const pi = $('#co-pap'), pago = pi ? money(pi.value) : (v && v.papId ? v.pagoPap : null);
   const papId = pi ? (pago != null ? pp.id : null) : (v ? v.papId || null : null);
   if (!motivos.length && !tratamiento.trim() && pago == null) {
@@ -609,15 +616,17 @@ function editVisit(id) {
 
 /* ======= PACIENTES: alta y edición ======= */
 const FIELDS = [['nombre', 'Nombre completo', 'text'], ['anio', 'Año de nacimiento', 'number'], ['tel', 'Teléfono', 'tel'],
+  ['domicilio', 'Paciente de domicilio (voy yo a su casa)', 'check'], ['direccion', 'Dirección del domicilio', 'text'],
   ['alergias', 'Alergias', 'area'], ['antecedentes', 'Antecedentes', 'area'], ['medicacion', 'Medicación', 'area']];
 function editHTML() {
   const p = pat(V.pid), nuevo = !p;
   const num = p ? p.num : Math.max(0, ...D.pacientes.map(x => x.num)) + 1;
   setTop(nuevo ? 'Nuevo paciente' : 'Editar ficha', `Nº de paciente P${num} (automático)`, '', true);
   return `<form class="card" id="pf" style="max-width:720px;margin:0 auto">
-    ${FIELDS.map(([k, l, t]) => `<label class="f" for="f-${k}">${l}${k === 'anio' ? ' <span class="muted" id="agev"></span>' : ''}</label>${t === 'area'
+    ${FIELDS.map(([k, l, t]) => t === 'check' ? `<label class="chk" for="f-${k}"><input id="f-${k}" type="checkbox" ${p && p[k] ? 'checked' : ''}> 🏠 ${l}</label>`
+      : `<div class="${k === 'direccion' ? 'dirw' : ''}" ${k === 'direccion' && !(p && p.domicilio) ? 'hidden' : ''}><label class="f" for="f-${k}">${l}${k === 'anio' ? ' <span class="muted" id="agev"></span>' : ''}</label>${t === 'area'
       ? `<textarea id="f-${k}" rows="2">${esc(p && p[k])}</textarea>`
-      : `<input id="f-${k}" type="${t}" ${t === 'number' ? 'inputmode="numeric" min="1900" max="2100" placeholder="Ej.: 1972"' : ''} ${t === 'tel' ? 'inputmode="tel"' : ''} value="${esc(p && p[k])}">`}`).join('')}
+      : `<input id="f-${k}" type="${t}" ${t === 'number' ? 'inputmode="numeric" min="1900" max="2100" placeholder="Ej.: 1972"' : ''} ${t === 'tel' ? 'inputmode="tel"' : ''} ${k === 'direccion' ? 'placeholder="Calle, número, barrio, pueblo"' : ''} value="${esc(p && p[k])}">`}</div>`).join('')}
     <div class="err" id="pe"></div>
     <div class="acts"><button class="btn pri" type="submit" style="min-width:160px">${nuevo ? 'Crear paciente' : 'Guardar'}</button><button class="btn" type="button" id="cancel">Cancelar</button>
     <span class="sp"></span>${nuevo ? '' : '<button class="btn del" type="button" id="pdel">Borrar paciente</button>'}</div></form>`;
@@ -627,7 +636,7 @@ function bindEdit() {
   // Así nada se pierde aunque llegue una sincronización, se cierre la app o se vaya a otra pantalla.
   let p = pat(V.pid);
   const orig = p ? Object.fromEntries(FIELDS.map(([k]) => [k, p[k]])) : null;   // para «Cancelar»
-  const read = () => { const v = {}; FIELDS.forEach(([k]) => v[k] = $('#f-' + k).value.trim()); v.anio = v.anio && /^\d{4}$/.test(v.anio) ? Number(v.anio) : (v.anio ? (p && p.anio) || null : null); return v; };
+  const read = () => { const v = {}; FIELDS.forEach(([k, , t]) => v[k] = t === 'check' ? $('#f-' + k).checked : $('#f-' + k).value.trim()); v.anio = v.anio && /^\d{4}$/.test(v.anio) ? Number(v.anio) : (v.anio ? (p && p.anio) || null : null); return v; };
   let tw = null;
   const store = () => {
     clearTimeout(tw); tw = null;
@@ -642,6 +651,7 @@ function bindEdit() {
     Object.assign(p, v, v.nombre ? {} : { nombre: p.nombre }); save();
   };
   $('#pf').addEventListener('input', () => { clearTimeout(tw); tw = setTimeout(store, 300); });
+  $('#f-domicilio').addEventListener('change', () => { $('.dirw').hidden = !$('#f-domicilio').checked; store(); });
   $('#pf').addEventListener('focusout', () => { if (tw) store(); });
   const cancel = () => {
     clearTimeout(tw); tw = null;
@@ -707,14 +717,62 @@ function slotsHTML(d, tu, cs, extra = '') {
   const booked = cs.length ? `<ul class="slots">${turns.map(k => { const l = cs.filter(c => inT(c, k)); return l.length ? `<li class="sh">${TURNOS[k][0]}</li>` + l.map(c => citaRow(c)).join('') : ''; }).join('')}
       ${out.length ? '<li class="sh">Fuera de turno</li>' + out.map(c => citaRow(c, true)).join('') : ''}</ul>` : '<p class="muted card">Todavía no hay citas este día.</p>';
   return `<div class="daygrid"><div><section class="card freec"><h2>Huecos libres</h2>${free || '<p class="muted">Día cerrado: no se pueden dar citas.</p>'}</section>${extra}</div>
-    <section><h2 class="bh">Citas dadas · ${cs.length}</h2>${booked}</section></div>`;
+    <section><h2 class="bh">Citas dadas · ${cs.length}</h2>${daySum(d)}${booked}</section></div>`;
 }
-function citaRow(c, out) {
+/* Estado de la cita: «atendida» sola en cuanto hay visita apuntada ese día en su ficha; a mano: deslizar o dentro de la cita */
+function daySum(d) {
+  const all = D.citas.filter(c => c.fecha === d); if (!all.length) return '';
+  const n = k => all.filter(c => estadoOf(c) === k).length, ok = n('ok'), no = n('no'), pe = all.length - ok - no;
+  return `<p class="dsum">${ok ? `<span class="g">✓ ${ok} ${ok === 1 ? 'atendida' : 'atendidas'}</span>` : ''}${no ? `<span class="n">✕ ${no} no ${no === 1 ? 'vino' : 'vinieron'}</span>` : ''}${pe ? `<span>${pe} por venir</span>` : ''}</p>
+    <p class="note" style="margin:-4px 0 8px">Desliza una cita → atendida · ← no vino</p>`;
+}
+function setEstado(c, st, quiet) {
+  const prev = c.estado; c.estado = st; save(); keepScroll(render);
+  if (!quiet) toast(st === 'no' ? 'Marcada: no vino' : st === 'ok' ? 'Marcada: atendida' : 'Marcada: pendiente', () => { c.estado = prev; save(); keepScroll(render); });
+}
+/* deslizar sobre una cita: a la derecha atendida, a la izquierda no vino (el desplazamiento vertical sigue funcionando) */
+function bindSwipe(root) {
+  let st = null;
+  root.addEventListener('pointerdown', e => {
+    const li = e.target.closest('.slot[data-c]'); if (!li || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    st = { li, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
+  });
+  root.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (!st.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { st = null; return; } if (Math.abs(dx) < 14) return; st.on = true; try { st.li.setPointerCapture(e.pointerId); } catch { } }
+    st.dx = dx; const ul = st.li.parentElement;
+    st.li.style.transform = `translateX(${dx}px)`; st.li.style.transition = 'none';
+    let lab = ul.querySelector('.swlab'); if (!lab) { lab = document.createElement('div'); lab.className = 'swlab'; ul.appendChild(lab); }
+    const far = Math.abs(dx) > 90;
+    lab.style.top = st.li.offsetTop + 'px'; lab.style.height = st.li.offsetHeight + 'px';
+    lab.className = 'swlab ' + (dx > 0 ? 'r' : 'l') + (far ? ' far' : '');
+    lab.textContent = dx > 0 ? '✓ Atendida' : 'No vino';
+  });
+  const end = e => {
+    if (!st || (e && e.pointerId !== st.id)) return;
+    const { li, dx, on } = st; st = null; if (!on) return;
+    li.dataset.swiped = '1'; setTimeout(() => delete li.dataset.swiped, 400);
+    li.style.transition = 'transform .15s'; li.style.transform = '';
+    const lab = li.parentElement && li.parentElement.querySelector('.swlab'); if (lab) lab.remove();
+    if (Math.abs(dx) > 90) { const c = D.citas.find(x => x.id === li.dataset.c); if (c) { if (navigator.vibrate) navigator.vibrate(15); setEstado(c, dx > 0 ? 'ok' : 'no'); } }
+  };
+  root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
+}
+function estadoOf(c) {
+  if (c.estado === 'ok' || c.estado === 'no') return c.estado;
+  if (c.estado === 'pend') return '';
   const p = c.pacienteId && pat(c.pacienteId);
-  if (!c.hora) return `<li class="slot busy nh" data-c="${c.id}"><span class="x" style="padding-left:14px"><b>${esc(c.texto)}</b><span class="lk ${p ? 'ok' : ''}">${p ? `✓ Ficha: P${p.num} ${esc(p.nombre)}` : 'Sin vincular a ficha'}</span></span></li>`;
-  return `<li class="slot busy ${c.dur > 20 ? 'long' : ''} ${out ? 'out' : ''}" data-c="${c.id}"><span class="t">${c.hora}</span>
-    <span class="x"><b>${esc(c.texto)}</b><span class="lk ${p ? 'ok' : ''}">${p ? `✓ Ficha: P${p.num} ${esc(p.nombre)}` : 'Sin vincular a ficha'}</span></span>
-    ${c.dur > 20 ? `<span class="du">${c.hora}–${toHM(toMin(c.hora) + c.dur)}</span>` : ''}</li>`;
+  return p && p.visitas.some(v => v.fecha === c.fecha) ? 'ok' : '';
+}
+const EST = { ok: '✓ Atendida', no: 'No vino' };
+function citaRow(c, out) {
+  const p = c.pacienteId && pat(c.pacienteId), es = estadoOf(c), dm = p && p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : '';
+  const stt = es ? `<span class="st">${EST[es]}</span>` : '';
+  const lk = `<span class="lk ${p ? 'ok' : ''}">${p ? `✓ Ficha: P${p.num} ${esc(p.nombre)}` : 'Sin vincular a ficha'}</span>`;
+  if (!c.hora) return `<li class="slot busy nh ${es}" data-c="${c.id}"><span class="x" style="padding-left:14px"><b>${esc(c.texto)}</b>${dm}${lk}</span>${stt}</li>`;
+  return `<li class="slot busy ${c.dur > 20 ? 'long' : ''} ${out ? 'out' : ''} ${es}" data-c="${c.id}"><span class="t">${c.hora}</span>
+    <span class="x"><b>${esc(c.texto)}</b>${dm}${lk}${c.dur > 20 ? `<span class="du2">${c.hora}–${toHM(toMin(c.hora) + c.dur)}</span>` : ''}</span>${stt}</li>`;
 }
 function freeFrom(d, hm, ignoreId) {
   // minutos libres seguidos desde hm (dentro del turno), máx 60
@@ -736,7 +794,8 @@ function bindAgenda() {
   });
   $$('[data-open]').forEach(b => b.onclick = () => { D.dias[V.day] = b.dataset.open.split(''); save(); keepScroll(render); });
   $$('[data-free]').forEach(li => li.onclick = () => newCita(V.day, li.dataset.free));
-  $$('[data-c]').forEach(li => li.onclick = () => editCita(li.dataset.c));
+  $$('[data-c]').forEach(li => li.onclick = () => { if (!li.dataset.swiped) editCita(li.dataset.c); });
+  if (!bindSwipe.done) { bindSwipe.done = true; bindSwipe($('#main')); }
   $('#wkbtn').onclick = weekDlg;
   const px = $('#pfx'); if (px) px.onclick = () => { V.prefill = null; keepScroll(render); };
   const ns = $('#nosh'); if (ns) ns.onclick = () => newCita(V.day, '');
@@ -780,11 +839,13 @@ function suggest(texto) {
 }
 function editCita(id) {
   const c = D.citas.find(x => x.id === id);
-  let dur = c.dur, link = c.pacienteId;
+  let dur = c.dur, link = c.pacienteId, est = estadoOf(c) || 'pend';
   const max = c.hora ? freeFrom(c.fecha, c.hora, c.id) : 20;
   dlg(`<h2>${c.hora || 'Sin hora'} · ${longDate(c.fecha)}</h2>
     <label class="f" for="et">Cita</label><input id="et" type="text" value="${esc(c.texto)}" autocomplete="off">
     ${c.hora ? `<label class="f">Duración</label>${durSeg(max, dur)}` : ''}
+    <label class="f">Estado</label><div class="states" id="cst">${[['pend', 'Pendiente'], ['ok', '✓ Atendida'], ['no', 'No vino']].map(([k, l]) => `<button type="button" data-st="${k}" class="${k === est ? 'on ' + k : ''}">${l}</button>`).join('')}</div>
+    <p class="muted" style="font-size:13px;margin-top:4px">Normalmente no hace falta: se marca sola al apuntar la visita, o deslizando la cita.</p>
     <label class="f">Ficha del paciente</label><div id="lk"></div>
     <div class="acts"><button class="btn del" id="cdel">Borrar cita</button><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="cok">Guardar</button></div>`, dl => {
     const paintLink = () => {
@@ -815,7 +876,9 @@ function editCita(id) {
     paintLink();
     dl.querySelector('#et').oninput = () => { if (!link) paintLink(); };
     dl.querySelectorAll('#dur button').forEach(b => b.onclick = () => { dur = +b.dataset.n; dl.querySelectorAll('#dur button').forEach(x => x.classList.toggle('on', x === b)); });
-    const commit = () => { c.texto = dl.querySelector('#et').value.trim() || c.texto; c.dur = dur; c.pacienteId = link || null; save(); };
+    dl.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { est = b.dataset.st; dl.querySelectorAll('[data-st]').forEach(x => x.className = x === b ? 'on ' + est : ''); });
+    const est0 = est;
+    const commit = () => { c.texto = dl.querySelector('#et').value.trim() || c.texto; c.dur = dur; c.pacienteId = link || null; if (est !== est0) c.estado = est; save(); };
     dl.querySelector('#cok').onclick = () => { commit(); dl.close(); keepScroll(render); toast('Cita guardada'); };
     dl.querySelector('#cdel').onclick = () => { dl.close(); const i = D.citas.indexOf(c); D.citas.splice(i, 1); save(); keepScroll(render); toast('Cita borrada', () => { D.citas.push(c); save(); keepScroll(render); }); };
   }, true);
@@ -869,7 +932,7 @@ function cajaHTML() {
     ${V.cajaRef !== today() ? '<p style="text-align:center;margin:-4px 0 10px"><button class="btn sm" id="ctoday">Volver a hoy</button></p>' : ''}
     <div class="kpis"><div class="card"><small>Cobrado</small><b>${eur(c.total)}</b></div><div class="card"><small>Visitas cobradas</small><b>${c.visits}</b></div>
       <div class="card"><small>Papilomas pendiente</small><b class="${c.pend ? 'red' : ''}">${eur(c.pend)}</b><small>${c.npend} ${c.npend === 1 ? 'paciente' : 'pacientes'}, de todo el tiempo</small></div></div>
-    ${c.rows.length ? `<section class="card"><h2>Por concepto</h2>${c.conc.map(([k, n]) => `<div class="cbar"><span>${esc(k)}</span><span class="bar"><i style="width:${n / max * 100}%"></i></span><b>${eur(n)}</b></div>`).join('')}</section>
+    ${c.rows.length ? `<section class="card"><h2>Por concepto</h2>${c.conc.map(([k, n]) => `<div class="cbar"><span>${k === 'Domicilios' ? '🏠 ' : ''}${esc(k)}</span><span class="bar"><i style="width:${n / max * 100}%"></i></span><b>${eur(n)}</b></div>`).join('')}</section>
     <section class="card"><h2>Detalle</h2><ul class="cdet">${c.rows.map(r => `<li data-p="${r.p.id}">${V.cajaMode !== 'd' ? `<span class="d">${fmt(r.fecha).slice(0, 5)}</span>` : ''}<span class="x"><b>${esc(r.p.nombre)}</b> <span class="muted">P${r.p.num}</span><br><span class="muted">${esc(r.concepto)}</span></span><b>${eur(r.importe)}</b></li>`).join('')}</ul></section>`
       : `<p class="empty card">No hay nada cobrado ${V.cajaMode === 'd' ? 'este día' : V.cajaMode === 'w' ? 'esta semana' : 'este mes'}.</p>`}
     <div class="row" style="margin-top:4px"><button class="btn pri" id="xls" style="flex:1">Descargar Excel</button><button class="btn pri" id="pdf" style="flex:1">Informe PDF</button></div>
@@ -1145,7 +1208,8 @@ function accountDlg() {
 function tarifasDlg() {
   dlg(`<h2>Precios de los tratamientos</h2><p class="muted" style="font-size:14px">Al marcar un motivo en la visita se pone este precio. Siempre lo puedes cambiar a mano en cada visita. Déjalo vacío si no tiene precio fijo.</p>
     ${MOTIVOS.map(([k, l]) => `<div class="cl"><label for="tf-${k}">${l}</label><span class="eu"><input id="tf-${k}" data-tf="${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="sin precio" value="${numTxt(tarifa(k))}">€</span></div>`).join('')}
-    <p class="muted" style="font-size:14px;margin-top:8px">Los papilomas no tienen precio fijo: el total se pone en la ficha de cada paciente.</p>
+    <div class="cl"><label for="tf-domicilio">🏠 Domicilio <span class="muted" style="font-weight:500">(cualquier tratamiento)</span></label><span class="eu"><input id="tf-domicilio" data-tf="domicilio" type="text" inputmode="decimal" autocomplete="off" placeholder="sin precio" value="${numTxt(tarifa('domicilio'))}">€</span></div>
+    <p class="muted" style="font-size:14px;margin-top:8px">Los papilomas no tienen precio fijo: el total se pone en la ficha de cada paciente. En los domicilios van incluidos en su precio.</p>
     <div class="acts"><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="tfok">Guardar</button></div>`, d => {
     d.querySelector('#tfok').onclick = () => {
       const t = {}; d.querySelectorAll('[data-tf]').forEach(i => t[i.dataset.tf] = money(i.value));
@@ -1184,6 +1248,7 @@ function renderGate() {
 function migrate(d) {
   d = Object.assign(emptyData(), d);
   if (!d.legend.length) d.legend = LEGEND0.map(l => ({ ...l }));
+  if (d.tarifas && d.tarifas.domicilio === undefined) d.tarifas = { ...d.tarifas, domicilio: 35 };
   return fixMarks(d);
 }
 function enterApp() { V.screen = 'app'; V.tab = 'age'; render(); paintSync(); }

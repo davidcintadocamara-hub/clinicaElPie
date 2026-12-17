@@ -110,7 +110,7 @@ if (DEV) {
 /* ---------- registros y mezcla ----------
    Cada registro tiene una clave "tipo:padre:id". D.mod guarda cuándo cambió cada uno
    y D.del cuándo se borró. Así dos dispositivos pueden mezclar sin perder nada. */
-function emptyData() { return { v: 1, pacientes: [], citas: [], legend: [], semana: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }, dias: {}, pin: null, tarifas: { quiropodia: 27, revision: 15, exploracion: null, cirugia: null, otra: null }, mod: {}, del: {} }; }
+function emptyData() { return { v: 1, pacientes: [], citas: [], legend: [], semana: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] }, dias: {}, pin: null, tarifas: { quiropodia: 27, revision: 15, exploracion: null, cirugia: null, otra: null, domicilio: 35 }, mod: {}, del: {} }; }
 function recordsOf(d) {
   const r = new Map();
   d.pacientes.forEach(p => {

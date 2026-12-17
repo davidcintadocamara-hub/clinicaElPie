@@ -254,3 +254,34 @@ a.btn{color:inherit;text-decoration:none}
 .sinh h2{flex-wrap:wrap}
 .slot.nh{border-left-color:var(--lime)}
 .pnext{display:inline-block;margin-top:2px;font-size:13px;font-weight:700;color:var(--blue);background:var(--blue2);border-radius:8px;padding:1px 8px}
+/* domicilios */
+.dom{display:inline-block;font-size:12px;font-weight:800;background:#fff3e0;color:#e65100;border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+.slot .x .dom{margin:0 0 2px 6px}
+.facts .domf{grid-column:1/-1;background:#fff3e0;border-radius:12px;padding:8px 12px}
+.facts .domf b{color:#e65100}
+.facts .domf a{color:var(--blue);font-weight:700}
+.chk{display:flex;align-items:center;gap:10px;min-height:52px;margin-top:12px;padding:0 12px;border:2px solid var(--line);border-radius:12px;font-weight:700;cursor:pointer}
+.chk input{width:24px;height:24px;accent-color:#e65100}
+.chk:has(input:checked){border-color:#e65100;background:#fff3e0}
+.seg2{grid-template-columns:1fr 1fr 1fr}
+.seg2 button{font-size:14px;padding:0 4px}
+/* estado de las citas */
+.slots{position:relative}
+.slot.ok{border-left-color:var(--lime);background:var(--lime2)}
+.slot.no{border-left-color:#9e9e9e;background:#f2f2f2}
+.slot.no .x b,.slot.no .t{text-decoration:line-through;color:#777}
+.slot .st{font-size:13px;font-weight:800;padding:12px 12px 0 0;flex:none;white-space:nowrap}
+.slot.ok .st{color:#4f8a10}.slot.no .st{color:#666}
+.slot .du2{display:block;font-size:13px;color:var(--ink2)}
+.slot.busy{touch-action:pan-y;user-select:none;-webkit-user-select:none;position:relative;z-index:1;background-clip:padding-box}
+.slot.busy:not(.ok):not(.no):not(.long){background:var(--card)}
+.swlab{position:absolute;left:0;right:0;display:flex;align-items:center;padding:0 16px;font-weight:800;color:#fff;z-index:0;opacity:.55}
+.swlab.r{background:var(--lime)}.swlab.l{background:#8a8a8a;justify-content:flex-end}
+.swlab.far{opacity:1}
+.dsum{display:flex;flex-wrap:wrap;gap:4px 12px;font-weight:700;font-size:14px;margin:-2px 0 4px}
+.dsum .g{color:#4f8a10}.dsum .n{color:#666}
+.states{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.states button{min-height:46px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-weight:800;cursor:pointer}
+.states button.on.pend{border-color:var(--blue);background:var(--blue2)}
+.states button.on.ok{border-color:var(--lime);background:var(--lime2)}
+.states button.on.no{border-color:#9e9e9e;background:#eee}
