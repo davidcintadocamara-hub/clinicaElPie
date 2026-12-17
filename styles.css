@@ -293,7 +293,8 @@ a.btn{color:inherit;text-decoration:none}
 dialog .kb.keep,dialog .kb.keep[hidden]{display:flex!important;justify-content:space-between;gap:8px}
 dialog .kb.keep[hidden] [data-kb]{visibility:hidden}
 .monl{font-size:16px;font-weight:800;margin:0 0 4px 2px}
-.day.wA:not(.on){background:#e9ecf3}
-.day.wB:not(.on){background:#dfe8fb}
+.day.wA:not(.on){background:#d3d9e6;border-color:#aeb8cc}
+.day.wB:not(.on){background:#c3d4fa;border-color:#8eaaea}
 .day .m1{color:var(--blue);text-transform:uppercase;font-size:12px}
 .day.on .m1{color:#fff}
+.day.closed{opacity:1}.day.closed:not(.on) .n,.day.closed:not(.on) .w{opacity:.5}
