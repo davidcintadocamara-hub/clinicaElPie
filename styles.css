@@ -261,8 +261,8 @@ a.btn{color:inherit;text-decoration:none}
 .facts .domf b{color:#e65100}
 .facts .domf a{color:var(--blue);font-weight:700}
 .chk{display:flex;align-items:center;gap:10px;min-height:52px;margin-top:12px;padding:0 12px;border:2px solid var(--line);border-radius:12px;font-weight:700;cursor:pointer}
-.chk input{width:24px;height:24px;accent-color:#e65100}
-.chk:has(input:checked){border-color:#e65100;background:#fff3e0}
+.chk input{width:24px;height:24px;accent-color:var(--lime)}
+.chk:has(input:checked){border-color:var(--lime);background:var(--lime2)}
 .seg2{grid-template-columns:1fr 1fr 1fr}
 .seg2 button{font-size:14px;padding:0 4px}
 /* estado de las citas */
