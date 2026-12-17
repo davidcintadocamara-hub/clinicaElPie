@@ -285,3 +285,5 @@ a.btn{color:inherit;text-decoration:none}
 .states button.on.pend{border-color:var(--blue);background:var(--blue2)}
 .states button.on.ok{border-color:var(--lime);background:var(--lime2)}
 .states button.on.no{border-color:#9e9e9e;background:#eee}
+.sugg.linked button{border-color:var(--lime);background:var(--lime2)}
+.sugg.linked .lk{font-size:13px;font-weight:800;color:#4f8a10;text-align:right}
