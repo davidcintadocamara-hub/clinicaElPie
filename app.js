@@ -1,4 +1,4 @@
-const APP_VERSION = '1.4.6';
+const APP_VERSION = '1.4.7';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -690,7 +690,9 @@ function agendaHTML() {
   const t = today(), days = [];
   for (let i = -7; i <= 60; i++) days.push(addDays(t, i));
   const d = V.day, tu = turnsOf(d), cs = citasOf(d), sh = sinHoraOf(d);
-  const pf = V.prefill ? `<div class="pfbar"><span>Elige un hueco libre o «Sin hora» para la cita de <b>${esc(V.prefill.nombre)}</b></span><button class="btn sm" id="pfx">Cancelar</button></div>` : '';
+  const mv = V.moving && D.citas.find(c => c.id === V.moving);
+  const pf = mv ? `<div class="pfbar mv"><span>Cambiar la cita de <b>${esc(mv.texto)}</b> (${fmt(mv.fecha).slice(0, 5)} ${mv.hora || 'sin hora'}): elige el nuevo día y un hueco libre</span><button class="btn sm" id="mvx">Cancelar</button></div>`
+    : V.prefill ? `<div class="pfbar"><span>Elige un hueco libre o «Sin hora» para la cita de <b>${esc(V.prefill.nombre)}</b></span><button class="btn sm" id="pfx">Cancelar</button></div>` : '';
   const shc = tu.length || sh.length ? `<section class="card sinh"><h2>Sin hora <span class="muted" style="font-weight:500;font-size:14px">· se pasan cuando pueden</span></h2>
     ${sh.length ? `<ul class="slots">${sh.map(c => citaRow(c)).join('')}</ul>` : ''}
     ${tu.length ? `<button class="btn full" id="nosh" style="margin-top:${sh.length ? 8 : 0}px">+ Cita sin hora</button>` : ''}</section>` : '';
@@ -773,10 +775,12 @@ const EST = { ok: '✓ Atendida', no: 'No vino' };
 function citaRow(c, out) {
   const p = c.pacienteId && pat(c.pacienteId), es = estadoOf(c), dm = p && p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : '';
   const stt = es ? `<span class="st">${EST[es]}</span>` : '';
+  const dsd = c.desde ? `<span class="desde">cambiada desde el ${fmt(c.desde.slice(0, 10)).slice(0, 5)}${c.desde.length > 10 ? ' ' + c.desde.slice(11) : ''}</span>` : '';
+  const mvg = V.moving === c.id ? ' moving' : '';
   const lk = `<span class="lk ${p ? 'ok' : ''}">${p ? `✓ Ficha: P${p.num} ${esc(p.nombre)}` : 'Sin vincular a ficha'}</span>`;
-  if (!c.hora) return `<li class="slot busy nh ${es}" data-c="${c.id}"><span class="x" style="padding-left:14px"><b>${esc(c.texto)}</b>${dm}${lk}</span>${stt}</li>`;
-  return `<li class="slot busy ${c.dur > 20 ? 'long' : ''} ${out ? 'out' : ''} ${es}" data-c="${c.id}"><span class="t">${c.hora}</span>
-    <span class="x"><b>${esc(c.texto)}</b>${dm}${lk}${c.dur > 20 ? `<span class="du2">${c.hora}–${toHM(toMin(c.hora) + c.dur)}</span>` : ''}</span>${stt}</li>`;
+  if (!c.hora) return `<li class="slot busy nh ${es}${mvg}" data-c="${c.id}"><span class="x" style="padding-left:14px"><b>${esc(c.texto)}</b>${dm}${lk}${dsd}</span>${stt}</li>`;
+  return `<li class="slot busy ${c.dur > 20 ? 'long' : ''} ${out ? 'out' : ''} ${es}${mvg}" data-c="${c.id}"><span class="t">${c.hora}</span>
+    <span class="x"><b>${esc(c.texto)}</b>${dm}${lk}${dsd}${c.dur > 20 ? `<span class="du2">${c.hora}–${toHM(toMin(c.hora) + c.dur)}</span>` : ''}</span>${stt}</li>`;
 }
 function freeFrom(d, hm, ignoreId) {
   // minutos libres seguidos desde hm (dentro del turno), máx 60
@@ -797,12 +801,13 @@ function bindAgenda() {
     save(); keepScroll(render);
   });
   $$('[data-open]').forEach(b => b.onclick = () => { D.dias[V.day] = b.dataset.open.split(''); save(); keepScroll(render); });
-  $$('[data-free]').forEach(li => li.onclick = () => newCita(V.day, li.dataset.free));
+  $$('[data-free]').forEach(li => li.onclick = () => V.moving ? moveCita(V.day, li.dataset.free) : newCita(V.day, li.dataset.free));
+  const mx = $('#mvx'); if (mx) mx.onclick = () => { V.moving = null; keepScroll(render); };
   $$('[data-c]').forEach(li => li.onclick = () => { if (!li.dataset.swiped) editCita(li.dataset.c); });
   if (!bindSwipe.done) { bindSwipe.done = true; bindSwipe($('#main')); }
   $('#wkbtn').onclick = weekDlg;
   const px = $('#pfx'); if (px) px.onclick = () => { V.prefill = null; keepScroll(render); };
-  const ns = $('#nosh'); if (ns) ns.onclick = () => newCita(V.day, '');
+  const ns = $('#nosh'); if (ns) ns.onclick = () => V.moving ? moveCita(V.day, '') : newCita(V.day, '');
   $('#cerrar').onclick = () => {
     const n = D.citas.filter(c => c.fecha === V.day).length;
     if (!turnsOf(V.day).length) return;
@@ -818,6 +823,15 @@ function newPatFromText(tx) {
   const nombre = tx.replace(/[\d ]{9,}/, ' ').replace(/\b[ph]\d+\b/i, '').replace(/\s+/g, ' ').trim();
   const np = { id: uid(), num: Math.max(0, ...D.pacientes.map(x => x.num)) + 1, nombre: nombre ? cap(nombre) : 'Paciente nuevo', anio: null, tel, alergias: '', antecedentes: '', medicacion: '', visitas: [], marcas: [] };
   D.pacientes.push(np); return np;
+}
+// Cambiar una cita de día u hora: se elige en la agenda igual que al dar cita (solo huecos libres de días abiertos)
+function moveCita(d, hm) {
+  const c = D.citas.find(x => x.id === V.moving); V.moving = null; if (!c) return keepScroll(render);
+  const prev = { fecha: c.fecha, hora: c.hora, dur: c.dur, estado: c.estado, desde: c.desde };
+  c.desde = c.desde || `${c.fecha} ${c.hora || ''}`.trim();
+  c.fecha = d; c.hora = hm; if (hm) c.dur = Math.min(c.dur || 20, freeFrom(d, hm, c.id) || 20); delete c.estado;
+  save(); keepScroll(render);
+  toast(`Cita cambiada · ${fmt(d).slice(0, 5)} ${hm || 'sin hora'}`, () => { Object.assign(c, prev); if (prev.estado === undefined) delete c.estado; if (prev.desde === undefined) delete c.desde; save(); keepScroll(render); });
 }
 function newCita(d, hm) {
   const max = hm ? freeFrom(d, hm) : 20;
@@ -879,6 +893,7 @@ function editCita(id) {
   const max = c.hora ? freeFrom(c.fecha, c.hora, c.id) : 20;
   dlg(`<h2>${c.hora || 'Sin hora'} · ${longDate(c.fecha)}</h2>
     <label class="f" for="et">Cita</label><input id="et" type="text" value="${esc(c.texto)}" autocomplete="off">
+    <button type="button" class="btn sm" id="cmv" style="margin-top:8px">📅 Cambiar día/hora</button>
     <label class="f">Ficha del paciente</label><div id="lk"></div>
     ${c.hora ? `<label class="f">Duración</label>${durSeg(max, dur)}` : ''}
     <label class="f">Estado</label><div class="states" id="cst">${[['pend', 'Pendiente'], ['ok', '✓ Atendida'], ['no', 'No vino']].map(([k, l]) => `<button type="button" data-st="${k}" class="${k === est ? 'on ' + k : ''}">${l}</button>`).join('')}</div>
@@ -915,6 +930,7 @@ function editCita(id) {
     dl.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { est = b.dataset.st; dl.querySelectorAll('[data-st]').forEach(x => x.className = x === b ? 'on ' + est : ''); });
     const est0 = est;
     const commit = () => { c.texto = dl.querySelector('#et').value.trim() || c.texto; c.dur = dur; c.pacienteId = link || null; if (est !== est0) c.estado = est; save(); };
+    dl.querySelector('#cmv').onclick = () => { commit(); dl.close(); V.moving = c.id; V.prefill = null; V.tab = 'age'; render(); scrollTo(0, 0); };
     dl.querySelector('#cok').onclick = () => { commit(); dl.close(); keepScroll(render); toast('Cita guardada'); };
     dl.querySelector('#cdel').onclick = () => { dl.close(); const i = D.citas.indexOf(c); D.citas.splice(i, 1); save(); keepScroll(render); toast('Cita borrada', () => { D.citas.push(c); save(); keepScroll(render); }); };
   }, true);
