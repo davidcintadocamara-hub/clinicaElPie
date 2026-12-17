@@ -1,4 +1,4 @@
-const APP_VERSION = '1.4.5';
+const APP_VERSION = '1.4.6';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -254,8 +254,8 @@ function setTop(t, sub, act, back) {
   $('#ttl').innerHTML = esc(t) + (sub ? `<small>${sub}</small>` : '');
   $('#topact').innerHTML = act;
 }
-$('#tab-pac').onclick = () => { V.tab = 'pac'; if (V.view === 'edit') V.view = 'list'; render(); scrollTo(0, 0); };
-$('#tab-age').onclick = () => { V.tab = 'age'; render(); scrollTo(0, 0); };
+$('#tab-pac').onclick = () => { V.backToAge = false; V.tab = 'pac'; if (V.view === 'edit') V.view = 'list'; render(); scrollTo(0, 0); };
+$('#tab-age').onclick = () => { V.backToAge = false; V.tab = 'age'; render(); scrollTo(0, 0); };
 $('#tab-caja').onclick = () => withPin(() => { V.tab = 'caja'; render(); scrollTo(0, 0); });
 
 /* ======= PACIENTES: listado ======= */
@@ -660,9 +660,9 @@ function bindEdit() {
     clearTimeout(tw); tw = null;
     if (orig) Object.assign(p, orig);
     else if (p) { D.pacientes = D.pacientes.filter(x => x !== p); V.pid = null; }
-    save(); V.view = orig ? 'ficha' : 'list'; render();
+    save(); if (V.backToAge) { V.backToAge = false; V.view = 'list'; V.tab = 'age'; render(); return; } V.view = orig ? 'ficha' : 'list'; render();
   };
-  $('#topback').onclick = () => { store(); if (p && !p.nombre) p.nombre = 'Paciente nuevo'; V.view = p ? 'ficha' : 'list'; render(); };
+  $('#topback').onclick = () => { store(); if (p && !p.nombre) p.nombre = 'Paciente nuevo'; if (V.backToAge) { V.backToAge = false; V.view = 'list'; V.tab = 'age'; render(); return; } V.view = p ? 'ficha' : 'list'; render(); };
   $('#cancel').onclick = cancel;
   const ag = () => { const y = $('#f-anio').value; $('#agev').textContent = y.length === 4 ? `→ ${ageOf(y)} años` : ''; };
   $('#f-anio').addEventListener('input', ag); ag();
@@ -671,6 +671,7 @@ function bindEdit() {
     e.preventDefault();
     if (!$('#f-nombre').value.trim()) return $('#pe').textContent = 'Falta el nombre.';
     const nueva = !orig; store(); delete p.nuevaFicha; save();
+    if (V.backToAge) { V.backToAge = false; V.view = 'list'; V.tab = 'age'; render(); toast(`Ficha P${p.num} guardada y vinculada a la cita`); return; }
     if (nueva) { openPat(p.id); toast(`Paciente P${p.num} creado`); } else { V.view = 'ficha'; render(); toast('Ficha guardada'); }
   };
   const del = $('#pdel');
@@ -811,6 +812,13 @@ function bindAgenda() {
 }
 function keepScroll(fn) { const y = scrollY; fn(); scrollTo(0, y); }
 function durSeg(max, cur) { return `<div class="seg" id="dur">${[20, 40, 60].map(n => `<button type="button" data-n="${n}" class="${n === cur ? 'on' : ''}" ${n > max ? 'disabled' : ''}>${n} min</button>`).join('')}</div>`; }
+// crea una ficha con el nombre y el teléfono escritos en la cita
+function newPatFromText(tx) {
+  const tel = (tx.match(/[\d ]{9,}/) || [''])[0].trim();
+  const nombre = tx.replace(/[\d ]{9,}/, ' ').replace(/\b[ph]\d+\b/i, '').replace(/\s+/g, ' ').trim();
+  const np = { id: uid(), num: Math.max(0, ...D.pacientes.map(x => x.num)) + 1, nombre: nombre ? cap(nombre) : 'Paciente nuevo', anio: null, tel, alergias: '', antecedentes: '', medicacion: '', visitas: [], marcas: [] };
+  D.pacientes.push(np); return np;
+}
 function newCita(d, hm) {
   const max = hm ? freeFrom(d, hm) : 20;
   let dur = 20;
@@ -829,8 +837,17 @@ function newCita(d, hm) {
       if (q.length < 2) { ns.innerHTML = ''; return; }
       const seen = new Set(), l = [];
       [...suggest(q), ...D.pacientes.filter(x => matches(x, q))].forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); l.push(x); } });
-      ns.innerHTML = l.length ? `<p class="muted" style="font-size:13px;margin:6px 0 0">Toca para vincular a su ficha:</p><div class="sugg">${l.slice(0, 4).map(x => `<button type="button" data-nl="${x.id}">${card(x)}</button>`).join('')}</div>` : '';
+      ns.innerHTML = (l.length ? `<p class="muted" style="font-size:13px;margin:6px 0 0">Toca para vincular a su ficha:</p><div class="sugg">${l.slice(0, 4).map(x => `<button type="button" data-nl="${x.id}">${card(x)}</button>`).join('')}</div>` : '')
+        + `<button type="button" class="btn sm full" id="nsnew" style="margin-top:8px">+ Paciente nuevo: guardar la cita y crear su ficha</button>`;
       ns.querySelectorAll('[data-nl]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => { link = b.dataset.nl; paintNs(); }; });
+      ns.querySelector('#nsnew').onclick = () => {
+        const texto = ct.value.trim(); if (!texto) return;
+        const np = newPatFromText(texto);
+        const c = { id: uid(), fecha: d, hora: hm, dur, texto, pacienteId: np.id, creada: new Date().toISOString() };
+        D.citas.push(c); V.prefill = null; save(); dl.close();
+        withPin(() => { V.pid = np.id; V.view = 'edit'; V.tab = 'pac'; V.backToAge = true; render(); scrollTo(0, 0); });
+        toast(`Cita guardada. Completa la ficha P${np.num}`);
+      };
     };
     ct.addEventListener('input', paintNs);
     if (V.prefill) ct.value = V.prefill.texto; setTimeout(() => ct.focus(), 30); paintNs();
