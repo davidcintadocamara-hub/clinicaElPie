@@ -1,4 +1,4 @@
-const APP_VERSION = '1.4.4';
+const APP_VERSION = '1.4.5';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -1128,9 +1128,12 @@ function dlPDF(blob, name) {
 
 /* ======= PIN: solo para abrir fichas. La agenda y el vínculo de citas funcionan sin PIN ======= */
 const LOCK_MIN = 10;
-function lockNow() { V.unlocked = false; if (V.tab === 'pac') V.view = 'list'; if (V.tab === 'caja') V.tab = 'age'; V.seg = 'all'; render(); toast('Fichas y caja bloqueadas'); }
+// El PIN se pide una vez al día en cada dispositivo (decisión de David). «Bloquear» lo vuelve a pedir.
+const unlockToday = () => { V.unlocked = true; try { localStorage.setItem('unlDay', today()); } catch { } };
+const unlockedToday = () => { try { return localStorage.getItem('unlDay') === today(); } catch { return false; } };
+function lockNow() { V.unlocked = false; try { localStorage.removeItem('unlDay'); } catch { } if (V.tab === 'pac') V.view = 'list'; if (V.tab === 'caja') V.tab = 'age'; V.seg = 'all'; render(); toast('Fichas y caja bloqueadas'); }
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { V.lastAct = Date.now(); }, { passive: true }));
-setInterval(() => { if (V.unlocked && !editing() && Date.now() - V.lastAct > LOCK_MIN * 60000) { V.unlocked = false; V.seg = 'all'; const wc = V.tab === 'caja'; if (wc) V.tab = 'age'; if ((V.tab === 'pac' || wc) && V.screen === 'app') { if (V.tab === 'pac') V.view = 'list'; render(); } } }, 20000);
+setInterval(() => { if (V.unlocked && !editing() && !unlockedToday()) { V.unlocked = false; V.seg = 'all'; const wc = V.tab === 'caja'; if (wc) V.tab = 'age'; if ((V.tab === 'pac' || wc) && V.screen === 'app') { if (V.tab === 'pac') V.view = 'list'; render(); } } }, 20000);
 const keypad = () => `<div class="dots" id="dots"></div><div class="err" id="pinerr" style="text-align:center"></div>
   <div class="pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button type="button" data-k="${k}" aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>`).join('')}</div>`;
 // Conecta un teclado numérico de 4 cifras; onDone(code) se llama al completar
@@ -1150,10 +1153,10 @@ async function storePin(code) {
 function withPin(fn) {
   if (V.unlocked) return fn();
   if (!D.pin) return setPinDlg(fn);
-  dlg(`<h2>PIN para ver las fichas</h2><p class="muted" style="font-size:14px">Solo se pide una vez. La agenda no lo necesita.</p>
+  dlg(`<h2>PIN para ver las fichas</h2><p class="muted" style="font-size:14px">Solo se pide una vez al día. La agenda no lo necesita.</p>
     ${keypad()}<div class="acts"><button class="btn sm" id="forgot" type="button">He olvidado el PIN</button><span class="sp"></span><button class="btn" data-x>Cancelar</button></div>`, d => {
     const press = bindKeypad(d, async c => {
-      if (await checkPin(c)) { V.unlocked = true; d.close(); fn(); }
+      if (await checkPin(c)) { unlockToday(); d.close(); fn(); }
       else d.querySelector('#pinerr').textContent = 'PIN incorrecto';
     });
     d.addEventListener('keydown', e => { if (/^\d$/.test(e.key)) press(e.key); if (e.key === 'Backspace') press('⌫'); });
@@ -1168,7 +1171,7 @@ function setPinDlg(after, title = 'Crea tu PIN') {
     const press = bindKeypad(d, async c => {
       if (!first) { first = c; d.querySelector('#pmsg').textContent = 'Repítelo para confirmar.'; d.querySelector('#pinerr').textContent = ''; return; }
       if (c !== first) { first = null; d.querySelector('#pmsg').textContent = 'No coincidían. Escríbelo otra vez.'; return; }
-      await storePin(c); V.unlocked = true; d.close(); toast('PIN guardado'); after && after();
+      await storePin(c); unlockToday(); d.close(); toast('PIN guardado'); after && after();
     });
     d.addEventListener('keydown', e => { if (/^\d$/.test(e.key)) press(e.key); if (e.key === 'Backspace') press('⌫'); });
   });
@@ -1270,7 +1273,7 @@ function migrate(d) {
   if (d.tarifas && d.tarifas.domicilio === undefined) d.tarifas = { ...d.tarifas, domicilio: 35 };
   return fixMarks(d);
 }
-function enterApp() { V.screen = 'app'; V.tab = 'age'; render(); paintSync(); }
+function enterApp() { V.screen = 'app'; V.tab = 'age'; if (unlockedToday()) V.unlocked = true; render(); paintSync(); }
 async function boot() {
   render();
   if ((!CFG.googleClientId || CFG.googleClientId.includes('PEGAR')) && !DEV) { V.screen = 'config'; return render(); }
@@ -1322,7 +1325,7 @@ function restoreUI() {
   try {
     const u = JSON.parse(sessionStorage.getItem('ui') || 'null'); sessionStorage.removeItem('ui'); if (!u) return;
     Object.assign(V, { tab: u.tab, view: u.view, pid: u.pid, day: u.day, q: u.q || '' });
-    if (u.unl && Date.now() - u.unl < LOCK_MIN * 60000) { V.unlocked = true; V.lastAct = u.unl; }
+    if (unlockedToday()) V.unlocked = true;
     if (V.view === 'ficha') { const p = pat(V.pid); if (!p || !V.unlocked) V.view = 'list'; else { const v = p.visitas.find(v => v.fecha === today()); V.visitId = v ? v.id : null; } }
     render(); scrollTo(0, u.y || 0);
   } catch (e) { console.warn(e); }
