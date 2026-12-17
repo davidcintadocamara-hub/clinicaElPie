@@ -1,4 +1,4 @@
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.5.2';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -723,9 +723,25 @@ function slotsHTML(d, tu, cs, extra = '') {
     return `<div class="fg"><h3>${l} <span>${arr.length ? arr.length + (arr.length === 1 ? ' libre' : ' libres') : 'completo'}</span></h3>
       ${arr.length ? `<div class="chips">${arr.map(h => `<button class="fs" data-free="${h}">${h}</button>`).join('')}</div>` : ''}</div>`;
   }).join('');
-  const out = cs.filter(c => !turns.some(k => inT(c, k)));
-  const booked = cs.length ? `<ul class="slots">${turns.map(k => { const l = cs.filter(c => inT(c, k)); return l.length ? `<li class="sh">${TURNOS[k][0]}</li>` + l.map(c => citaRow(c)).join('') : ''; }).join('')}
-      ${out.length ? '<li class="sh">Fuera de turno</li>' + out.map(c => citaRow(c, true)).join('') : ''}</ul>` : '<p class="muted card">Todavía no hay citas este día.</p>';
+  // Lista del día en tramos de 20 minutos y por orden de hora: libres como franja estrecha verde,
+  // una cita larga ocupa tantas filas como tramos, y lo que esté fuera de turno sale en su sitio.
+  const rows = [], minM = toMin(TURNOS.m[1]), maxT = toMin(TURNOS.t[2]);
+  const early = cs.filter(c => toMin(c.hora) < minM), late = cs.filter(c => toMin(c.hora) >= maxT);
+  if (early.length) rows.push('<li class="sh outh">Fuera de turno</li>', ...early.map(c => citaRow(c, true)));
+  ['m', 't'].forEach(k => {
+    const [l, a, b] = TURNOS[k], A = toMin(a), B = toMin(b), mine = cs.filter(c => inT(c, k));
+    if (!tu.includes(k)) { if (mine.length) rows.push(`<li class="sh outh">${l} · fuera de turno</li>`, ...mine.map(c => citaRow(c, true))); return; }
+    rows.push(`<li class="sh">${l}</li>`);
+    for (let m = A; m < B; m += 20) {
+      const starts = mine.filter(c => toMin(c.hora) >= m && toMin(c.hora) < m + 20);
+      if (starts.length) { rows.push(...starts.map(c => citaRow(c))); continue; }
+      const cov = cs.find(c => toMin(c.hora) < m && toMin(c.hora) + (c.dur || 20) > m);
+      if (cov) rows.push(contRow(cov, toHM(m)));
+      else rows.push(`<li class="frs" data-free="${toHM(m)}"><span class="t">${toHM(m)}</span>libre</li>`);
+    }
+  });
+  if (late.length) rows.push('<li class="sh outh">Fuera de turno</li>', ...late.map(c => citaRow(c, true)));
+  const booked = `<ul class="slots">${rows.join('')}</ul>`;
   return `<div class="daygrid"><div><section class="card freec"><h2>Huecos libres</h2>${free || '<p class="muted">Día cerrado: no se pueden dar citas.</p>'}</section>${extra}</div>
     <section><h2 class="bh">Citas dadas · ${cs.length}</h2>${daySum(d)}${booked}</section></div>`;
 }
@@ -776,6 +792,11 @@ function estadoOf(c) {
   return p && p.visitas.some(v => v.fecha === c.fecha) ? 'ok' : '';
 }
 const EST = { ok: '✓ Atendida', no: 'No vino' };
+// fila de continuación de una cita larga (40 o 60 min)
+function contRow(c, hm) {
+  const es = estadoOf(c);
+  return `<li class="slot busy long cont ${es}" data-c="${c.id}"><span class="t">${hm}</span><span class="x"><b>↳ ${esc(c.texto)} <span class="muted" style="font-weight:600">(sigue)</span></b></span></li>`;
+}
 function citaRow(c, out) {
   const p = c.pacienteId && pat(c.pacienteId), es = estadoOf(c), dm = p && p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : '';
   const stt = es ? `<span class="st">${EST[es]}</span>` : '';

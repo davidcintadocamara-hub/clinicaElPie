@@ -1,6 +1,6 @@
 # Notas del proyecto: app de la clínica podológica
 
-Última versión: **1.5.1** (17/12/2026).
+Última versión: **1.5.2** (17/12/2026).
 
 ## Dónde está todo
 - **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
