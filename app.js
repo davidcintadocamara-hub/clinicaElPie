@@ -1,4 +1,4 @@
-const APP_VERSION = '1.4.9';
+const APP_VERSION = '1.5.0';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -972,7 +972,8 @@ function weekDlg() {
 function cajaRange() {
   const r = V.cajaRef, d = parse(r);
   if (V.cajaMode === 'd') return [r, r, cap(longDate(r)) + (r === today() ? ' · hoy' : '')];
-  if (V.cajaMode === 'w') { const a = addDays(r, -((d.getDay() + 6) % 7)), b = addDays(a, 6); const A = parse(a), B = parse(b); return [a, b, `Semana del ${A.getDate()}${A.getMonth() !== B.getMonth() ? ' de ' + MON[A.getMonth()] : ''} al ${B.getDate()} de ${MON[B.getMonth()]}`]; }
+  if (!['d', 'm', 'q'].includes(V.cajaMode)) V.cajaMode = 'd';
+  if (V.cajaMode === 'q') { const q = Math.floor(d.getMonth() / 3), a = iso(new Date(d.getFullYear(), q * 3, 1)), b = iso(new Date(d.getFullYear(), q * 3 + 3, 0)); return [a, b, `${['1er', '2º', '3er', '4º'][q]} trimestre ${d.getFullYear()} (${MON[q * 3].slice(0, 3)}–${MON[q * 3 + 2].slice(0, 3)})`]; }
   const a = iso(new Date(d.getFullYear(), d.getMonth(), 1)), b = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0));
   return [a, b, cap(MON[d.getMonth()]) + ' ' + d.getFullYear()];
 }
@@ -996,14 +997,14 @@ function cajaData() {
 }
 function cajaHTML() {
   const c = cajaData(), max = Math.max(1, ...c.conc.map(x => x[1]));
-  return `<div class="seg cseg">${[['d', 'Día'], ['w', 'Semana'], ['m', 'Mes']].map(([k, l]) => `<button data-cm="${k}" class="${V.cajaMode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  return `<div class="seg cseg">${[['d', 'Día'], ['m', 'Mes'], ['q', 'Trimestre']].map(([k, l]) => `<button data-cm="${k}" class="${V.cajaMode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="cnav"><button class="btn" data-cn="-1" aria-label="Anterior">‹</button><h2>${esc(c.title)}</h2><button class="btn" data-cn="1" aria-label="Siguiente">›</button></div>
     ${V.cajaRef !== today() ? '<p style="text-align:center;margin:-4px 0 10px"><button class="btn sm" id="ctoday">Volver a hoy</button></p>' : ''}
     <div class="kpis"><div class="card"><small>Cobrado</small><b>${eur(c.total)}</b></div><div class="card"><small>Visitas cobradas</small><b>${c.visits}</b></div>
       <div class="card"><small>Papilomas pendiente</small><b class="${c.pend ? 'red' : ''}">${eur(c.pend)}</b><small>${c.npend} ${c.npend === 1 ? 'paciente' : 'pacientes'}, de todo el tiempo</small></div></div>
     ${c.rows.length ? `<section class="card"><h2>Por concepto</h2>${c.conc.map(([k, n]) => `<div class="cbar"><span>${k === 'Domicilios' ? '🏠 ' : ''}${esc(k)}</span><span class="bar"><i style="width:${n / max * 100}%"></i></span><b>${eur(n)}</b></div>`).join('')}</section>
     <section class="card"><h2>Detalle</h2><ul class="cdet">${c.rows.map(r => `<li data-p="${r.p.id}">${V.cajaMode !== 'd' ? `<span class="d">${fmt(r.fecha).slice(0, 5)}</span>` : ''}<span class="x"><b>${esc(r.p.nombre)}</b> <span class="muted">P${r.p.num}</span><br><span class="muted">${esc(r.concepto)}</span></span><b>${eur(r.importe)}</b></li>`).join('')}</ul></section>`
-      : `<p class="empty card">No hay nada cobrado ${V.cajaMode === 'd' ? 'este día' : V.cajaMode === 'w' ? 'esta semana' : 'este mes'}.</p>`}
+      : `<p class="empty card">No hay nada cobrado ${V.cajaMode === 'd' ? 'este día' : V.cajaMode === 'q' ? 'este trimestre' : 'este mes'}.</p>`}
     <div class="row" style="margin-top:4px"><button class="btn pri" id="xls" style="flex:1">Descargar Excel</button><button class="btn pri" id="pdf" style="flex:1">Informe PDF</button></div>
     <p class="note" style="margin-top:10px">Lo cobrado sale de lo apuntado en «Cobro de hoy» de cada visita. Para corregir un importe, abre la visita en la ficha.</p>`;
 }
@@ -1013,7 +1014,7 @@ function bindCaja() {
   $$('[data-cn]').forEach(b => b.onclick = () => {
     const n = +b.dataset.cn, d = parse(V.cajaRef);
     if (V.cajaMode === 'd') V.cajaRef = addDays(V.cajaRef, n);
-    else if (V.cajaMode === 'w') V.cajaRef = addDays(V.cajaRef, 7 * n);
+    else if (V.cajaMode === 'q') V.cajaRef = iso(new Date(d.getFullYear(), d.getMonth() + 3 * n, 1));
     else V.cajaRef = iso(new Date(d.getFullYear(), d.getMonth() + n, 1));
     render();
   });
@@ -1102,20 +1103,23 @@ async function cajaPDF() {
     ink('#141a33'); font(11, 'bold'); doc.text('Total', M, y); doc.text(E(c.total), PW - M - 14, y, { align: 'right' }); y += 10;
     // por día (semana o mes)
     if (c.a !== c.b) {
-      need(62); sec(V.cajaMode === 'w' ? 'Cada día de la semana' : 'Cada día del mes');
+      const qm = V.cajaMode === 'q';
+      need(62); sec(qm ? 'Cada mes del trimestre' : 'Cada día del mes');
       const days = []; for (let d = c.a; d <= c.b; d = addDays(d, 1)) days.push(d);
-      const ch = 40, top = y, base = y + ch, cw2 = CW / days.length, dm = Math.max(1, ...days.map(d => c.days[d] || 0));
+      const bars = qm ? [0, 1, 2].map(k => { const m0 = parse(c.a); const mm = new Date(m0.getFullYear(), m0.getMonth() + k, 1); const key = iso(mm).slice(0, 7); return { lab: cap(MON[mm.getMonth()]), n: r2(days.filter(x => x.startsWith(key)).reduce((t, x) => t + (c.days[x] || 0), 0)) }; })
+        : days.map(x => ({ lab: String(parse(x).getDate()), n: c.days[x] || 0 }));
+      const ch = 40, top = y, base = y + ch, cw2 = CW / bars.length, dm = Math.max(1, ...bars.map(b => b.n));
       draw('#dbe0ee'); doc.setLineWidth(.2); [0, .5, 1].forEach(f => doc.line(M, base - ch * f, PW - M, base - ch * f));
       ink('#59627f'); font(6.5); doc.text(E(dm), M, top - 1);
-      days.forEach((d, i) => {
-        const n = c.days[d] || 0, x = M + i * cw2, h = ch * n / dm, wd = parse(d).getDay();
-        if (n) { fill('#1f3c9e'); doc.rect(x + cw2 * .18, base - h, cw2 * .64, h, 'F'); }
-        if (n && days.length <= 7) { ink('#141a33'); font(8.5, 'bold'); doc.text(E(n), x + cw2 / 2, base - h - 1.5, { align: 'center' }); }
-        ink('#59627f'); font(days.length <= 7 ? 8.5 : 6.5);
-        doc.text(days.length <= 7 ? cap(DOW[wd].slice(0, 3)) + ' ' + parse(d).getDate() : String(parse(d).getDate()), x + cw2 / 2, base + 4, { align: 'center' });
+      const few = bars.length <= 7;
+      bars.forEach((b, i) => {
+        const n = b.n, x = M + i * cw2, h = ch * n / dm;
+        if (n) { fill('#1f3c9e'); doc.rect(x + cw2 * (few ? .3 : .18), base - h, cw2 * (few ? .4 : .64), h, 'F'); }
+        if (n && few) { ink('#141a33'); font(9, 'bold'); doc.text(E(n), x + cw2 / 2, base - h - 1.5, { align: 'center' }); }
+        ink('#59627f'); font(few ? 9 : 6.5); doc.text(b.lab, x + cw2 / 2, base + 4, { align: 'center' });
       });
       y = base + 12;
-      if (days.length > 7) {
+      if (Object.keys(c.days).length) {
         const best = Object.entries(c.days).sort((a, b) => b[1] - a[1])[0], nd = Object.keys(c.days).length;
         ink('#59627f'); font(9); doc.text(`Días con cobros: ${nd} · media por día trabajado: ${E(r2(c.total / nd))} · mejor día: ${cap(longDate(best[0]))} (${E(best[1])})`, M, y - 4); y += 4;
       }
