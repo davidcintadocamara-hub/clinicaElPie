@@ -1,4 +1,4 @@
-const APP_VERSION = '1.3.5';
+const APP_VERSION = '1.3.6';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -300,7 +300,12 @@ function rowsHTML() {
   if (!l.length) return `<p class="empty">Ningún paciente coincide con «${esc(V.q)}».</p>`;
   return `<ul class="plist">${l.map(p => {
     const lv = p.visitas.reduce((m, v) => v.fecha > m ? v.fecha : m, '');
-    return `<li><button data-p="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><span class="pname">${esc(p.nombre)}</span><br><span class="pmeta">${[p.anio ? ageOf(p.anio) + ' años' : '', esc(p.tel), V.unlocked ? (lv ? 'última visita ' + fmt(lv) : 'sin visitas') : ''].filter(Boolean).join(' · ')}</span></span>${p.alergias && V.unlocked ? '<span class="al">⚠ Alergias</span>' : ''}</button></li>`;
+    const t = today(), cs = D.citas.filter(c => c.pacienteId === p.id);
+    const nx = cs.filter(c => c.fecha >= t).sort((a, b) => (a.fecha + (a.hora || '99')).localeCompare(b.fecha + (b.hora || '99')))[0];
+    const lc = cs.filter(c => c.fecha < t).reduce((m, c) => c.fecha > m ? c.fecha : m, '');
+    const last = [lv, lc].sort().pop();
+    const cita = nx ? `<span class="pnext">Cita: ${nx.fecha === t ? 'hoy' : fmt(nx.fecha).slice(0, 5)}${nx.hora ? ' ' + nx.hora : ' (sin hora)'}</span>` : '';
+    return `<li><button data-p="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><span class="pname">${esc(p.nombre)}</span><br><span class="pmeta">${[p.anio ? ageOf(p.anio) + ' años' : '', esc(p.tel), last ? 'último día ' + fmt(last) : 'aún no ha venido'].filter(Boolean).join(' · ')}</span>${cita ? '<br>' + cita : ''}</span>${p.alergias && V.unlocked ? '<span class="al">⚠ Alergias</span>' : ''}</button></li>`;
   }).join('')}</ul>`;
 }
 function bindList() {

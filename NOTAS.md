@@ -1,6 +1,6 @@
 # Notas del proyecto: app de la clínica podológica
 
-Última versión: **1.3.5** (17/12/2026).
+Última versión: **1.3.6** (17/12/2026).
 
 ## Dónde está todo
 - **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
@@ -23,7 +23,7 @@
 - Los datos no se pueden perder: se guardan al instante en el dispositivo y se suben a Drive solos. Varios dispositivos se combinan registro a registro (gana el cambio más reciente de cada paciente, visita, cita…).
 - **Nunca bloquear a David mientras atiende o da citas.** Google da permisos de 1 hora; la app los renueva sola al abrirla o volver a ella, nunca con una ventana abierta ni escribiendo. Si Google pide entrar a mano, solo aparece «⚠ Conectar» arriba y todo sigue guardándose en el dispositivo.
 - La app abre en la **Agenda**, sin PIN. El **PIN** (4 cifras) solo protege fichas de pacientes, «Papilomas en curso» y la Caja; se bloquea tras 10 minutos sin uso. Si se olvida, se cambia entrando con Google (los datos no se tocan).
-- Nº de paciente automático con prefijo **P** (P975). La lista de pacientes va **ordenada por número** (P1, P2, P3…).
+- Nº de paciente automático con prefijo **P** (P975). La lista de pacientes va **ordenada por número** (P1, P2, P3…) y en cada paciente se ve su próxima cita y el último día que vino (visita o cita pasada), también con las fichas bloqueadas.
 - Agenda: turnos de mañana 9–15 y tarde 15–22, huecos de 20 min, huecos libres como botones. Una cita se escribe rápido (nombre, teléfono o P975) y se vincula a la ficha después.
 - Cada día (y cada día de la «Semana tipo») tiene **Mañana / Tarde / Cerrado**. Un día cerrado no ofrece huecos ni citas sin hora; si ya tenía citas, avisa y no las borra.
 - **Citas sin hora** (sobre todo papilomas: el paciente se pasa cuando puede y se le atiende en un hueco): van en la tarjeta «Sin hora» del día, no ocupan hueco. Se guardan con `hora: ''`.
@@ -50,6 +50,7 @@
 - **1.3.3**: lista de pacientes ordenada por número de paciente.
 - **1.3.4**: arreglo importante: al rellenar una ficha (sobre todo creada desde una cita) los campos se podían vaciar. Causas: una sincronización con Drive repintaba la pantalla y ponía los valores guardados encima de lo escrito, y al volver a la app la renovación de Google cerraba el formulario. Ahora la ficha se guarda campo a campo mientras se escribe, no se repinta ni se renueva Google con el formulario abierto, y «Cancelar» deshace lo escrito. Además solo se repinta por sincronización si de verdad llegaron cambios de otro dispositivo.
 - **1.3.5**: la causa de fondo del mismo fallo: cada sincronización con Drive creaba copias nuevas de los pacientes en memoria y el formulario abierto seguía escribiendo en la copia vieja (se perdía al guardar). Ahora la sincronización actualiza los mismos objetos (`keepRefs`), así ninguna pantalla ni ventana abierta pierde lo escrito.
+- **1.3.6**: la lista de pacientes muestra la próxima cita y el último día que vino, siempre (antes la última visita solo salía con las fichas desbloqueadas).
 
 ## Pendiente de comprobar
 - El informe PDF en un iPhone real (en la app instalada): probado solo en un móvil simulado.
