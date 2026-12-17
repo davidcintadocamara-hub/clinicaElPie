@@ -1,4 +1,4 @@
-const APP_VERSION = '1.4.8';
+const APP_VERSION = '1.4.9';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -688,7 +688,10 @@ const citasOf = d => D.citas.filter(c => c.fecha === d && c.hora).sort((a, b) =>
 const sinHoraOf = d => D.citas.filter(c => c.fecha === d && !c.hora).sort((a, b) => (a.creada || '').localeCompare(b.creada || ''));
 function agendaHTML() {
   const t = today(), days = [];
-  for (let i = -7; i <= 60; i++) days.push(addDays(t, i));
+  for (let i = -14; i <= 365; i++) days.push(addDays(t, i));     // hasta un año adelante, para citas a largo plazo
+  // semanas: la actual en blanco; las demás alternan dos colores. Lunes de la semana actual:
+  const mon0 = addDays(t, -((parse(t).getDay() + 6) % 7));
+  const per = {}; D.citas.forEach(c => per[c.fecha] = (per[c.fecha] || 0) + 1);
   const d = V.day, tu = turnsOf(d), cs = citasOf(d), sh = sinHoraOf(d);
   const mv = V.moving && D.citas.find(c => c.id === V.moving);
   const pf = mv ? `<div class="pfbar mv"><span>Cambiar la cita de <b>${esc(mv.texto)}</b> (${fmt(mv.fecha).slice(0, 5)} ${mv.hora || 'sin hora'}): elige el nuevo día y un hueco libre</span><button class="btn sm" id="mvx">Cancelar</button></div>`
@@ -696,9 +699,10 @@ function agendaHTML() {
   const shc = tu.length || sh.length ? `<section class="card sinh"><h2>Sin hora <span class="muted" style="font-weight:500;font-size:14px">· se pasan cuando pueden</span></h2>
     ${sh.length ? `<ul class="slots">${sh.map(c => citaRow(c)).join('')}</ul>` : ''}
     ${tu.length ? `<button class="btn full" id="nosh" style="margin-top:${sh.length ? 8 : 0}px">+ Cita sin hora</button>` : ''}</section>` : '';
-  return `${pf}<div class="days" id="days">${days.map(x => {
-    const n = D.citas.filter(c => c.fecha === x).length, dt = parse(x), op = turnsOf(x).length;
-    return `<button class="day ${x === d ? 'on' : ''} ${x === t ? 'today' : ''} ${op ? '' : 'closed'}" data-d="${x}"><div class="w">${DOW[dt.getDay()].slice(0, 3)}</div><div class="n">${dt.getDate()}</div><div class="c">${n ? n + (n === 1 ? ' cita' : ' citas') : op ? '' : 'Cerrado'}</div></button>`;
+  return `${pf}<div class="monl" id="monl">${cap(MON[parse(d).getMonth()])} ${parse(d).getFullYear()}</div><div class="days" id="days">${days.map(x => {
+    const n = per[x] || 0, dt = parse(x), op = turnsOf(x).length, wk = Math.floor(daysBetween(mon0, x) / 7);
+    const wc = wk === 0 ? '' : Math.abs(wk) % 2 ? 'wA' : 'wB';
+    return `<button class="day ${wc} ${x === d ? 'on' : ''} ${x === t ? 'today' : ''} ${op ? '' : 'closed'}" data-d="${x}"><div class="w">${dt.getDate() === 1 ? `<b class="m1">${MON[dt.getMonth()].slice(0, 3)}</b>` : DOW[dt.getDay()].slice(0, 3)}</div><div class="n">${dt.getDate()}</div><div class="c">${n ? n + (n === 1 ? ' cita' : ' citas') : op ? '' : 'Cerrado'}</div></button>`;
   }).join('')}</div>
   <div class="dayhead"><h2>${cap(longDate(d))}${d === t ? ' · hoy' : ''}</h2>
     ${Object.entries(TURNOS).map(([k, [l]]) => `<button class="turn ${tu.includes(k) ? 'on' : ''}" data-tu="${k}" aria-pressed="${tu.includes(k)}">${l}</button>`).join('')}
@@ -793,6 +797,16 @@ function freeFrom(d, hm, ignoreId) {
 function bindAgenda() {
   const box = $('#days'), on = box.querySelector('.on');
   if (on) box.scrollLeft = on.offsetLeft - box.clientWidth / 2 + on.clientWidth / 2;
+  // el mes de arriba cambia según los días que estás viendo
+  const ml = $('#monl'), paintMon = () => {
+    const R = box.getBoundingClientRect();
+    const vis = [...box.children].filter(b => { const r = b.getBoundingClientRect(); return r.right > R.left + 10 && r.left < R.right - 10; });
+    if (!vis.length) return;
+    const lab = x => { const q = parse(x); return cap(MON[q.getMonth()]) + ' ' + q.getFullYear(); };
+    const f = lab(vis[0].dataset.d), l = lab(vis[vis.length - 1].dataset.d);
+    ml.textContent = f === l ? f : f + ' → ' + l;
+  };
+  box.addEventListener('scroll', () => requestAnimationFrame(paintMon), { passive: true }); paintMon();
   box.onclick = e => { const b = e.target.closest('[data-d]'); if (b) { V.day = b.dataset.d; keepScroll(render); } };
   const gt = $('#gotoday'); if (gt) gt.onclick = () => { V.day = today(); render(); };
   $$('[data-tu]').forEach(b => b.onclick = () => {

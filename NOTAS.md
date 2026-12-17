@@ -1,6 +1,6 @@
 # Notas del proyecto: app de la clínica podológica
 
-Última versión: **1.4.8** (17/12/2026).
+Última versión: **1.4.9** (17/12/2026).
 
 ## Dónde está todo
 - **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
@@ -52,6 +52,7 @@
 - **1.3.3**: lista de pacientes ordenada por número de paciente.
 - **1.3.4**: arreglo importante: al rellenar una ficha (sobre todo creada desde una cita) los campos se podían vaciar. Causas: una sincronización con Drive repintaba la pantalla y ponía los valores guardados encima de lo escrito, y al volver a la app la renovación de Google cerraba el formulario. Ahora la ficha se guarda campo a campo mientras se escribe, no se repinta ni se renueva Google con el formulario abierto, y «Cancelar» deshace lo escrito. Además solo se repinta por sincronización si de verdad llegaron cambios de otro dispositivo.
 - **1.3.5**: la causa de fondo del mismo fallo: cada sincronización con Drive creaba copias nuevas de los pacientes en memoria y el formulario abierto seguía escribiendo en la copia vieja (se perdía al guardar). Ahora la sincronización actualiza los mismos objetos (`keepRefs`), así ninguna pantalla ni ventana abierta pierde lo escrito.
+- **1.4.9**: agenda: el mes que estás viendo encima de los días (cambia al deslizar), semanas en franjas de color alternas (la actual en blanco), el día 1 lleva el nombre del mes, y los días llegan hasta un año adelante.
 - **1.4.8**: «Cambiar día/hora» pasa a la franja de arriba de la cita, junto a «Ocultar teclado» (siempre visible).
 - **1.4.7**: «📅 Cambiar día/hora» dentro de la cita: se elige en la propia agenda (solo días abiertos y huecos libres, o «Sin hora»); conserva texto y ficha, libera el hueco viejo, pone «cambiada desde el …» (campo `desde`) y vuelve a estado pendiente. Con «Deshacer».
 - **1.4.6**: al dar cita a un paciente nuevo, botón «+ Paciente nuevo: guardar la cita y crear su ficha» (ficha con nombre y teléfono escritos, ya vinculada; al guardar vuelve a la agenda).
