@@ -1,4 +1,4 @@
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.4.3';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -90,7 +90,7 @@ function sample(d0) {
   ps[2].marcas.push({ id: uid(), tipo: 'papiloma', x: 70, y: 170, zona: '5ª cabeza metatarsal pie izq.', fecha: addDays(t, -30), resuelta: null });
   ps[2].marcas.push({ id: uid(), tipo: 'papiloma', x: 100, y: 330, zona: 'Talón pie izq.', fecha: addDays(t, -30), resuelta: null });
   ps[1].visitas.push({ id: uid(), fecha: addDays(t, -1), motivos: ['quiropodia'], tratamiento: '', cobros: { quiropodia: 27 } });
-  ps[4].domicilio = true; ps[4].direccion = 'Calle Sol 5, Barriada El Puente';
+  ps[4].domicilio = true; ps[4].direccion = 'Calle Sol 5'; ps[4].municipio = 'Álora';
   ps[4].visitas.push({ id: uid(), fecha: addDays(t, -1), motivos: ['revision', 'quiropodia'], tratamiento: 'Revisión de heloma en casa.', cobros: { domicilio: 35 } });
   ps[6].visitas.push({ id: uid(), fecha: addDays(t, -3), motivos: ['quiropodia', 'otra'], tratamiento: 'Toma de molde.', cobros: { quiropodia: 27, otra: 60 }, otra: 'Plantillas' });
   a.marcas.push({ id: uid(), tipo: 'papiloma', x: 290, y: 330, zona: 'Talón pie dcho.', fecha: addDays(t, -84), resuelta: addDays(t, -14) });
@@ -341,9 +341,9 @@ function fichaHTML() {
   setTop(p.nombre, `${p.anio ? ageOf(p.anio) + ' años · ' : ''}P${p.num} · ${esc(p.tel || 'sin teléfono')}`, `<button id="edit">Editar</button>`, true);
   const v = curVisit(p);
   const nxt = D.citas.filter(c => c.pacienteId === p.id && c.fecha >= today()).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora))[0];
-  const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.direccion || '');
+  const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(dirTxt(p) + (muni(p) ? ', Málaga' : ''));
   return `<section class="card"><div class="facts">
-      ${p.domicilio ? `<div class="domf"><b>🏠 Domicilio</b>${p.direccion ? `${esc(p.direccion)} · <a href="${mapsUrl}" target="_blank" rel="noopener">Abrir en Mapas</a>` : '<span class="muted">Sin dirección: añádela en Editar</span>'}</div>` : ''}
+      ${p.domicilio ? `<div class="domf"><b>🏠 Domicilio</b>${p.direccion ? `${esc(dirTxt(p))} · <a href="${mapsUrl}" target="_blank" rel="noopener">Abrir en Mapas</a>` : '<span class="muted">Sin dirección: añádela en Editar</span>'}</div>` : ''}
       ${p.alergias ? `<div class="alg"><b>Alergias</b>${esc(p.alergias)}</div>` : ''}
       <div><b>Antecedentes</b>${esc(p.antecedentes) || '<span class="muted">—</span>'}</div>
       <div><b>Medicación</b>${esc(p.medicacion) || '<span class="muted">—</span>'}</div>
@@ -616,17 +616,20 @@ function editVisit(id) {
 
 /* ======= PACIENTES: alta y edición ======= */
 const FIELDS = [['nombre', 'Nombre completo', 'text'], ['anio', 'Año de nacimiento', 'number'], ['tel', 'Teléfono', 'tel'],
-  ['domicilio', 'Paciente de domicilio (voy yo a su casa)', 'check'], ['direccion', 'Dirección del domicilio', 'text'],
+  ['domicilio', 'Paciente de domicilio (voy yo a su casa)', 'check'], ['direccion', 'Calle y número', 'text'], ['municipio', 'Municipio', 'text'],
   ['alergias', 'Alergias', 'area'], ['antecedentes', 'Antecedentes', 'area'], ['medicacion', 'Medicación', 'area']];
+const DIRF = ['direccion', 'municipio'];
+const muni = p => p && p.municipio != null ? p.municipio : 'Álora';        // casi todos los domicilios son en Álora
+const dirTxt = p => [p.direccion, muni(p)].filter(Boolean).join(', ');
 function editHTML() {
   const p = pat(V.pid), nuevo = !p;
   const num = p ? p.num : Math.max(0, ...D.pacientes.map(x => x.num)) + 1;
   setTop(nuevo ? 'Nuevo paciente' : 'Editar ficha', `Nº de paciente P${num} (automático)`, '', true);
   return `<form class="card" id="pf" style="max-width:720px;margin:0 auto">
     ${FIELDS.map(([k, l, t]) => t === 'check' ? `<label class="chk" for="f-${k}"><input id="f-${k}" type="checkbox" ${p && p[k] ? 'checked' : ''}> 🏠 ${l}</label>`
-      : `<div class="${k === 'direccion' ? 'dirw' : ''}" ${k === 'direccion' && !(p && p.domicilio) ? 'hidden' : ''}><label class="f" for="f-${k}">${l}${k === 'anio' ? ' <span class="muted" id="agev"></span>' : ''}</label>${t === 'area'
+      : `<div class="${DIRF.includes(k) ? 'dirw' : ''}" ${DIRF.includes(k) && !(p && p.domicilio) ? 'hidden' : ''}><label class="f" for="f-${k}">${l}${k === 'anio' ? ' <span class="muted" id="agev"></span>' : ''}</label>${t === 'area'
       ? `<textarea id="f-${k}" rows="2">${esc(p && p[k])}</textarea>`
-      : `<input id="f-${k}" type="${t}" ${t === 'number' ? 'inputmode="numeric" min="1900" max="2100" placeholder="Ej.: 1972"' : ''} ${t === 'tel' ? 'inputmode="tel"' : ''} ${k === 'direccion' ? 'placeholder="Calle, número, barrio, pueblo"' : ''} value="${esc(p && p[k])}">`}</div>`).join('')}
+      : `<input id="f-${k}" type="${t}" ${t === 'number' ? 'inputmode="numeric" min="1900" max="2100" placeholder="Ej.: 1972"' : ''} ${t === 'tel' ? 'inputmode="tel"' : ''} ${k === 'direccion' ? 'placeholder="Ej.: Calle Sol 5"' : ''} value="${esc(k === 'municipio' ? muni(p) : p && p[k])}">`}</div>`).join('')}
     <div class="err" id="pe"></div>
     <div class="acts"><button class="btn pri" type="submit" style="min-width:160px">${nuevo ? 'Crear paciente' : 'Guardar'}</button><button class="btn" type="button" id="cancel">Cancelar</button>
     <span class="sp"></span>${nuevo ? '' : '<button class="btn del" type="button" id="pdel">Borrar paciente</button>'}</div></form>`;
@@ -651,7 +654,7 @@ function bindEdit() {
     Object.assign(p, v, v.nombre ? {} : { nombre: p.nombre }); save();
   };
   $('#pf').addEventListener('input', () => { clearTimeout(tw); tw = setTimeout(store, 300); });
-  $('#f-domicilio').addEventListener('change', () => { $('.dirw').hidden = !$('#f-domicilio').checked; store(); });
+  $('#f-domicilio').addEventListener('change', () => { $$('.dirw').forEach(e => e.hidden = !$('#f-domicilio').checked); store(); });
   $('#pf').addEventListener('focusout', () => { if (tw) store(); });
   const cancel = () => {
     clearTimeout(tw); tw = null;

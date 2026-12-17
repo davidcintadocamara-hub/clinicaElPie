@@ -1,6 +1,6 @@
 # Notas del proyecto: app de la clínica podológica
 
-Última versión: **1.4.2** (17/12/2026).
+Última versión: **1.4.3** (17/12/2026).
 
 ## Dónde está todo
 - **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
@@ -27,7 +27,7 @@
 - Agenda: turnos de mañana 9–15 y tarde 15–22, huecos de 20 min, huecos libres como botones. Una cita se escribe rápido (nombre, teléfono o P975) y se vincula a la ficha después.
 - Cada día (y cada día de la «Semana tipo») tiene **Mañana / Tarde / Cerrado**. Un día cerrado no ofrece huecos ni citas sin hora; si ya tenía citas, avisa y no las borra.
 - **Estado de las citas:** se marcan solas como «✓ Atendida» (verde) en cuanto hay una visita apuntada ese día en la ficha vinculada. A mano: deslizar la cita a la derecha = atendida, a la izquierda = no vino (gris tachado), con «Deshacer». Al tocar la cita hay «Pendiente · Atendida · No vino» para corregir. Resumen del día encima de las citas. Campo `estado` en la cita: `ok`, `no`, `pend` (forzar pendiente) o vacío (automático).
-- **Domicilios** (pacientes a cuya casa va David): casilla en la ficha y dirección con botón «Abrir en Mapas»; etiqueta naranja 🏠 en lista, agenda y ficha; filtro «🏠 Domicilios» en Pacientes. Cobran **un solo precio, 35 € por defecto** haga lo que haga (editable en cada visita y en «Precios de los tratamientos»); **los papilomas van incluidos** en ese precio (decisión de David, de momento). En caja, Excel y PDF salen como concepto «Domicilios».
+- **Domicilios** (pacientes a cuya casa va David): casilla en la ficha; dirección en dos campos, «Calle y número» y «Municipio» (viene puesto **Álora**, editable); botón «Abrir en Mapas» busca «calle, municipio, Málaga»; etiqueta naranja 🏠 en lista, agenda y ficha; filtro «🏠 Domicilios» en Pacientes. Cobran **un solo precio, 35 € por defecto** haga lo que haga (editable en cada visita y en «Precios de los tratamientos»); **los papilomas van incluidos** en ese precio (decisión de David, de momento). En caja, Excel y PDF salen como concepto «Domicilios».
 - **Citas sin hora** (sobre todo papilomas: el paciente se pasa cuando puede y se le atiende en un hueco): van en la tarjeta «Sin hora» del día, no ocupan hueco. Se guardan con `hora: ''`.
 - Pies vistos **de frente a las plantas, como el paciente tumbado en la camilla**: el pie derecho se dibuja a la izquierda y el izquierdo a la derecha (los dedos gordos hacia el centro). **Las marcas no se mueven nunca de su sitio en el dibujo** (decisión de David): en la 1.3.2 solo se intercambiaron las etiquetas y, para que cuadre, el texto «pie izq./pie dcho.» de las marcas antiguas (una sola vez, campo `v3`).
 - Pie rectangular, con uñas, dedos, **zonas entre los dedos**, metatarsales, mediopié y talón. Patologías con forma y color (Heloma, Uña clavada, Papiloma, Onicomicosis, Silicona, Cirugía, Hiperhidrosis, Úlcera, Grieta) y se pueden añadir más. Resuelta = gris.
@@ -52,6 +52,7 @@
 - **1.3.3**: lista de pacientes ordenada por número de paciente.
 - **1.3.4**: arreglo importante: al rellenar una ficha (sobre todo creada desde una cita) los campos se podían vaciar. Causas: una sincronización con Drive repintaba la pantalla y ponía los valores guardados encima de lo escrito, y al volver a la app la renovación de Google cerraba el formulario. Ahora la ficha se guarda campo a campo mientras se escribe, no se repinta ni se renueva Google con el formulario abierto, y «Cancelar» deshace lo escrito. Además solo se repinta por sincronización si de verdad llegaron cambios de otro dispositivo.
 - **1.3.5**: la causa de fondo del mismo fallo: cada sincronización con Drive creaba copias nuevas de los pacientes en memoria y el formulario abierto seguía escribiendo en la copia vieja (se perdía al guardar). Ahora la sincronización actualiza los mismos objetos (`keepRefs`), así ninguna pantalla ni ventana abierta pierde lo escrito.
+- **1.4.3**: dirección de domicilio en «Calle y número» + «Municipio» (Álora por defecto). Las direcciones ya escritas se conservan en «Calle y número».
 - **1.4.2**: la casilla «Paciente de domicilio» marcada se ve en verde (antes naranja, parecía un error). La etiqueta 🏠 de listas y búsquedas sigue en naranja.
 - **1.4.1**: 🏠 también en las fichas sugeridas y buscadas al vincular una cita; en la cita, «Ficha del paciente» va justo debajo del texto (antes de duración y estado) para no tener que bajar con el teclado abierto.
 - **1.4.0**: citas atendidas / no vino (automático, deslizando o dentro de la cita) y pacientes de domicilio.
