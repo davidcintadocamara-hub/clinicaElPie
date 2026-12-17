@@ -1,6 +1,6 @@
 # Notas del proyecto: app de la clínica podológica
 
-Última versión: **1.4.0** (17/12/2026).
+Última versión: **1.4.1** (17/12/2026).
 
 ## Dónde está todo
 - **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
@@ -52,6 +52,7 @@
 - **1.3.3**: lista de pacientes ordenada por número de paciente.
 - **1.3.4**: arreglo importante: al rellenar una ficha (sobre todo creada desde una cita) los campos se podían vaciar. Causas: una sincronización con Drive repintaba la pantalla y ponía los valores guardados encima de lo escrito, y al volver a la app la renovación de Google cerraba el formulario. Ahora la ficha se guarda campo a campo mientras se escribe, no se repinta ni se renueva Google con el formulario abierto, y «Cancelar» deshace lo escrito. Además solo se repinta por sincronización si de verdad llegaron cambios de otro dispositivo.
 - **1.3.5**: la causa de fondo del mismo fallo: cada sincronización con Drive creaba copias nuevas de los pacientes en memoria y el formulario abierto seguía escribiendo en la copia vieja (se perdía al guardar). Ahora la sincronización actualiza los mismos objetos (`keepRefs`), así ninguna pantalla ni ventana abierta pierde lo escrito.
+- **1.4.1**: 🏠 también en las fichas sugeridas y buscadas al vincular una cita; en la cita, «Ficha del paciente» va justo debajo del texto (antes de duración y estado) para no tener que bajar con el teclado abierto.
 - **1.4.0**: citas atendidas / no vino (automático, deslizando o dentro de la cita) y pacientes de domicilio.
 - **1.3.6**: la lista de pacientes muestra la próxima cita y el último día que vino, siempre (antes la última visita solo salía con las fichas desbloqueadas).
 

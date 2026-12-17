@@ -1,4 +1,4 @@
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -843,27 +843,27 @@ function editCita(id) {
   const max = c.hora ? freeFrom(c.fecha, c.hora, c.id) : 20;
   dlg(`<h2>${c.hora || 'Sin hora'} · ${longDate(c.fecha)}</h2>
     <label class="f" for="et">Cita</label><input id="et" type="text" value="${esc(c.texto)}" autocomplete="off">
+    <label class="f">Ficha del paciente</label><div id="lk"></div>
     ${c.hora ? `<label class="f">Duración</label>${durSeg(max, dur)}` : ''}
     <label class="f">Estado</label><div class="states" id="cst">${[['pend', 'Pendiente'], ['ok', '✓ Atendida'], ['no', 'No vino']].map(([k, l]) => `<button type="button" data-st="${k}" class="${k === est ? 'on ' + k : ''}">${l}</button>`).join('')}</div>
     <p class="muted" style="font-size:13px;margin-top:4px">Normalmente no hace falta: se marca sola al apuntar la visita, o deslizando la cita.</p>
-    <label class="f">Ficha del paciente</label><div id="lk"></div>
     <div class="acts"><button class="btn del" id="cdel">Borrar cita</button><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="cok">Guardar</button></div>`, dl => {
     const paintLink = () => {
       const p = link && pat(link), box = dl.querySelector('#lk');
-      if (p) { box.innerHTML = `<div class="sugg"><button id="opf"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b><br><span class="pmeta">${esc(p.tel)} · abrir ficha</span></span></button></div><button class="btn sm" id="unl" style="margin-top:6px">Desvincular</button>`;
+      if (p) { box.innerHTML = `<div class="sugg"><button id="opf"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b>${p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : ''}<br><span class="pmeta">${esc(p.tel)} · abrir ficha</span></span></button></div><button class="btn sm" id="unl" style="margin-top:6px">Desvincular</button>`;
         box.querySelector('#unl').onclick = () => { link = null; paintLink(); };
         box.querySelector('#opf').onclick = () => { commit(); dl.close(); openPat(p.id); };
         return; }
       const s = suggest(dl.querySelector('#et').value);
       box.innerHTML = (s.length ? '<p class="muted" style="font-size:14px">¿Es alguno de estos?</p>' : '<p class="muted" style="font-size:14px">No encuentro ninguna ficha parecida. Busca otra:</p>') +
-        `<div class="sugg">${s.map(p => `<button data-l="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b><br><span class="pmeta">${esc(p.tel)}</span></span></button>`).join('')}</div>
+        `<div class="sugg">${s.map(p => `<button data-l="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b>${p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : ''}<br><span class="pmeta">${esc(p.tel)}</span></span></button>`).join('')}</div>
         <input id="ls" type="search" placeholder="Buscar ficha por nombre, número o teléfono" style="margin-top:8px"><div class="sugg" id="lsr"></div>
         <button class="btn sm" id="newp" style="margin-top:8px">+ Crear ficha nueva con esta cita</button>`;
       box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { link = b.dataset.l; paintLink(); });
       const ls = box.querySelector('#ls');
       ls.oninput = () => {
         const r = ls.value.trim() ? D.pacientes.filter(p => matches(p, ls.value)).slice(0, 5) : [];
-        box.querySelector('#lsr').innerHTML = r.map(p => `<button data-l="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b><br><span class="pmeta">${esc(p.tel)}</span></span></button>`).join('');
+        box.querySelector('#lsr').innerHTML = r.map(p => `<button data-l="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b>${p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : ''}<br><span class="pmeta">${esc(p.tel)}</span></span></button>`).join('');
         box.querySelectorAll('#lsr [data-l]').forEach(b => b.onclick = () => { link = b.dataset.l; paintLink(); });
       };
       box.querySelector('#newp').onclick = () => {
