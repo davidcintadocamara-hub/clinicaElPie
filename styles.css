@@ -303,3 +303,4 @@ dialog .kb.keep[hidden] [data-kb]{visibility:hidden}
 .slots .frs:hover{background:#dff0c4}
 .slots .sh.outh{background:var(--red2);color:var(--red)}
 .slot.cont{min-height:40px}.slot.cont .x{padding-top:9px}.slot.cont .t{padding-top:9px;color:var(--ink2)}
+.daylist{max-width:760px}

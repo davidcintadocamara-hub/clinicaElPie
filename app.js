@@ -1,4 +1,4 @@
-const APP_VERSION = '1.5.2';
+const APP_VERSION = '1.5.3';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -713,16 +713,7 @@ function agendaHTML() {
   <p class="note" style="margin-top:12px">Toca una hora libre, escribe y guarda. Para vincular la cita con una ficha, tócala después.</p>`;
 }
 function slotsHTML(d, tu, cs, extra = '') {
-  // Arriba, los huecos libres de un vistazo; debajo (o a la derecha en pantalla ancha), las citas ya dadas
-  const busyAt = m => cs.some(c => toMin(c.hora) <= m && toMin(c.hora) + c.dur > m);
-  const turns = ['m', 't'].filter(k => tu.includes(k));
   const inT = (c, k) => toMin(c.hora) >= toMin(TURNOS[k][1]) && toMin(c.hora) < toMin(TURNOS[k][2]);
-  const free = turns.map(k => {
-    const [l, a, b] = TURNOS[k], arr = [];
-    for (let m = toMin(a); m < toMin(b); m += 20) if (!busyAt(m)) arr.push(toHM(m));
-    return `<div class="fg"><h3>${l} <span>${arr.length ? arr.length + (arr.length === 1 ? ' libre' : ' libres') : 'completo'}</span></h3>
-      ${arr.length ? `<div class="chips">${arr.map(h => `<button class="fs" data-free="${h}">${h}</button>`).join('')}</div>` : ''}</div>`;
-  }).join('');
   // Lista del día en tramos de 20 minutos y por orden de hora: libres como franja estrecha verde,
   // una cita larga ocupa tantas filas como tramos, y lo que esté fuera de turno sale en su sitio.
   const rows = [], minM = toMin(TURNOS.m[1]), maxT = toMin(TURNOS.t[2]);
@@ -742,7 +733,8 @@ function slotsHTML(d, tu, cs, extra = '') {
   });
   if (late.length) rows.push('<li class="sh outh">Fuera de turno</li>', ...late.map(c => citaRow(c, true)));
   const booked = `<ul class="slots">${rows.join('')}</ul>`;
-  return `<div class="daygrid"><div><section class="card freec"><h2>Huecos libres</h2>${free || '<p class="muted">Día cerrado: no se pueden dar citas.</p>'}</section>${extra}</div>
+  // (1.5.3) sin tarjeta «Huecos libres»: las citas se dan tocando la franja libre de la lista
+  return `<div class="daylist">${extra}
     <section><h2 class="bh">Citas dadas · ${cs.length}</h2>${daySum(d)}${booked}</section></div>`;
 }
 /* Estado de la cita: «atendida» sola en cuanto hay visita apuntada ese día en su ficha; a mano: deslizar o dentro de la cita */

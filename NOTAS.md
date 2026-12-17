@@ -1,6 +1,6 @@
 # Notas del proyecto: app de la clínica podológica
 
-Última versión: **1.5.2** (17/12/2026).
+Última versión: **1.5.3** (17/12/2026).
 
 ## Dónde está todo
 - **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
@@ -52,6 +52,7 @@
 - **1.3.3**: lista de pacientes ordenada por número de paciente.
 - **1.3.4**: arreglo importante: al rellenar una ficha (sobre todo creada desde una cita) los campos se podían vaciar. Causas: una sincronización con Drive repintaba la pantalla y ponía los valores guardados encima de lo escrito, y al volver a la app la renovación de Google cerraba el formulario. Ahora la ficha se guarda campo a campo mientras se escribe, no se repinta ni se renueva Google con el formulario abierto, y «Cancelar» deshace lo escrito. Además solo se repinta por sincronización si de verdad llegaron cambios de otro dispositivo.
 - **1.3.5**: la causa de fondo del mismo fallo: cada sincronización con Drive creaba copias nuevas de los pacientes en memoria y el formulario abierto seguía escribiendo en la copia vieja (se perdía al guardar). Ahora la sincronización actualiza los mismos objetos (`keepRefs`), así ninguna pantalla ni ventana abierta pierde lo escrito.
+- **1.5.3**: quitada la tarjeta «Huecos libres» (a petición de David): las citas se dan tocando las franjas verdes «libre» de la lista de «Citas dadas».
 - **1.5.2**: «Citas dadas» en tramos de 20 min: huecos libres como franja verde estrecha (tocar = dar cita), citas largas repetidas por tramo («↳ … (sigue)»), fuera de turno en su sitio por horario (bloque rojo «Mañana · fuera de turno» encima de Tarde). Se mantiene la tarjeta «Huecos libres».
 - **1.5.1**: colores de las semanas del carrusel más marcados (gris azulado y azul), y los días cerrados ya no se ven apagados del todo.
 - **1.5.0**: Caja por Día, Mes y Trimestre (antes Día, Semana y Mes). El PDF del trimestre tiene una barra por mes.
