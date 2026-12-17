@@ -1,4 +1,4 @@
-const APP_VERSION = '1.3.4';
+const APP_VERSION = '1.3.5';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -148,12 +148,27 @@ async function doSync(manual) {
     return;
   }
   if (stampChanges(D)) Store.dirty = true;          // cambios hechos mientras se sincronizaba
-  D = fixMarks(mergeData(D, r.data)); snapshot(D);
+  D = keepRefs(D, fixMarks(mergeData(D, r.data))); snapshot(D);
   await Store.saveLocal(D); await Store.saveMeta();
   if (Store.dirty) { clearTimeout(syncT); syncT = setTimeout(doSync, 1500); }
   if (r.remote) softRender();
   paintSync();
   if (manual) toast('Sincronizado con Google Drive');
+}
+/* Al sincronizar se crean objetos nuevos. Para que las pantallas y ventanas abiertas sigan escribiendo
+   en los datos de verdad, se reutilizan los objetos que ya había (se actualiza su contenido). */
+function keepRefs(old, nu) {
+  const upd = (o, n) => { Object.keys(o).forEach(k => { if (!(k in n)) delete o[k]; }); return Object.assign(o, n); };
+  const reuse = (oa, na) => { const m = new Map((oa || []).map(x => [x.id, x])); return (na || []).map(x => m.has(x.id) ? upd(m.get(x.id), x) : x); };
+  const op = new Map(old.pacientes.map(p => [p.id, p]));
+  nu.pacientes = nu.pacientes.map(np => {
+    const o = op.get(np.id); if (!o) return np;
+    np.visitas = reuse(o.visitas, np.visitas); np.marcas = reuse(o.marcas, np.marcas);
+    if (np.paps) np.paps = reuse(o.paps, np.paps);
+    return upd(o, np);
+  });
+  nu.citas = reuse(old.citas, nu.citas); nu.legend = reuse(old.legend, nu.legend);
+  return nu;
 }
 // Vuelve a pintar con los cambios de otro dispositivo, sin molestar si se está escribiendo
 const editing = () => V.screen === 'app' && V.tab === 'pac' && V.view === 'edit';
@@ -612,6 +627,7 @@ function bindEdit() {
   const store = () => {
     clearTimeout(tw); tw = null;
     if (!$('#pf')) return;
+    if (p) p = pat(p.id) || p;
     const v = read();
     if (!p) {
       if (!v.nombre) return;                                     // se crea al escribir el nombre
