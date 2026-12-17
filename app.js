@@ -1,4 +1,4 @@
-const APP_VERSION = '1.3.3';
+const APP_VERSION = '1.3.4';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -156,9 +156,10 @@ async function doSync(manual) {
   if (manual) toast('Sincronizado con Google Drive');
 }
 // Vuelve a pintar con los cambios de otro dispositivo, sin molestar si se está escribiendo
+const editing = () => V.screen === 'app' && V.tab === 'pac' && V.view === 'edit';
 function softRender() {
   const a = document.activeElement;
-  if (document.querySelector('dialog[open]') || (a && a.matches('input,textarea'))) { V.pendingRender = true; return; }
+  if (document.querySelector('dialog[open]') || (a && a.matches('input,textarea')) || editing()) { V.pendingRender = true; return; }
   const y = scrollY; render(); scrollTo(0, y);
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (V.pendingRender && !document.querySelector('dialog[open]') && !(document.activeElement && document.activeElement.matches('input,textarea'))) { V.pendingRender = false; softRender(); } }, 400));
@@ -602,22 +603,41 @@ function editHTML() {
     <span class="sp"></span>${nuevo ? '' : '<button class="btn del" type="button" id="pdel">Borrar paciente</button>'}</div></form>`;
 }
 function bindEdit() {
-  const p = pat(V.pid);
-  const back = () => { V.view = p ? 'ficha' : 'list'; render(); };
-  $('#topback').onclick = $('#cancel').onclick = back;
+  // Lo que se escribe se guarda al momento (cifrado en el dispositivo y luego en Drive), campo a campo.
+  // Así nada se pierde aunque llegue una sincronización, se cierre la app o se vaya a otra pantalla.
+  let p = pat(V.pid);
+  const orig = p ? Object.fromEntries(FIELDS.map(([k]) => [k, p[k]])) : null;   // para «Cancelar»
+  const read = () => { const v = {}; FIELDS.forEach(([k]) => v[k] = $('#f-' + k).value.trim()); v.anio = v.anio && /^\d{4}$/.test(v.anio) ? Number(v.anio) : (v.anio ? (p && p.anio) || null : null); return v; };
+  let tw = null;
+  const store = () => {
+    clearTimeout(tw); tw = null;
+    if (!$('#pf')) return;
+    const v = read();
+    if (!p) {
+      if (!v.nombre) return;                                     // se crea al escribir el nombre
+      p = { id: uid(), num: Math.max(0, ...D.pacientes.map(x => x.num)) + 1, visitas: [], marcas: [], nuevaFicha: true };
+      D.pacientes.push(p); V.pid = p.id;
+    }
+    Object.assign(p, v, v.nombre ? {} : { nombre: p.nombre }); save();
+  };
+  $('#pf').addEventListener('input', () => { clearTimeout(tw); tw = setTimeout(store, 300); });
+  $('#pf').addEventListener('focusout', () => { if (tw) store(); });
+  const cancel = () => {
+    clearTimeout(tw); tw = null;
+    if (orig) Object.assign(p, orig);
+    else if (p) { D.pacientes = D.pacientes.filter(x => x !== p); V.pid = null; }
+    save(); V.view = orig ? 'ficha' : 'list'; render();
+  };
+  $('#topback').onclick = () => { store(); if (p && !p.nombre) p.nombre = 'Paciente nuevo'; V.view = p ? 'ficha' : 'list'; render(); };
+  $('#cancel').onclick = cancel;
   const ag = () => { const y = $('#f-anio').value; $('#agev').textContent = y.length === 4 ? `→ ${ageOf(y)} años` : ''; };
-  $('#f-anio').oninput = ag; ag();
+  $('#f-anio').addEventListener('input', ag); ag();
   if (!p) $('#f-nombre').focus();
   $('#pf').onsubmit = e => {
     e.preventDefault();
-    const v = {}; FIELDS.forEach(([k]) => v[k] = $('#f-' + k).value.trim());
-    if (!v.nombre) return $('#pe').textContent = 'Falta el nombre.';
-    v.anio = v.anio ? Number(v.anio) : null;
-    if (p) { Object.assign(p, v); save(); V.view = 'ficha'; render(); toast('Ficha guardada'); }
-    else {
-      const np = { id: uid(), num: Math.max(0, ...D.pacientes.map(x => x.num)) + 1, ...v, visitas: [], marcas: [] };
-      D.pacientes.push(np); save(); openPat(np.id); toast(`Paciente P${np.num} creado`);
-    }
+    if (!$('#f-nombre').value.trim()) return $('#pe').textContent = 'Falta el nombre.';
+    const nueva = !orig; store(); delete p.nuevaFicha; save();
+    if (nueva) { openPat(p.id); toast(`Paciente P${p.num} creado`); } else { V.view = 'ficha'; render(); toast('Ficha guardada'); }
   };
   const del = $('#pdel');
   if (del) del.onclick = () => ask(`¿Borrar a <b>${esc(p.nombre)}</b> con todo su historial?`, 'Borrar', () => {
@@ -1007,7 +1027,7 @@ function dlPDF(blob, name) {
 const LOCK_MIN = 10;
 function lockNow() { V.unlocked = false; if (V.tab === 'pac') V.view = 'list'; if (V.tab === 'caja') V.tab = 'age'; V.seg = 'all'; render(); toast('Fichas y caja bloqueadas'); }
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { V.lastAct = Date.now(); }, { passive: true }));
-setInterval(() => { if (V.unlocked && Date.now() - V.lastAct > LOCK_MIN * 60000) { V.unlocked = false; V.seg = 'all'; const wc = V.tab === 'caja'; if (wc) V.tab = 'age'; if ((V.tab === 'pac' || wc) && V.screen === 'app') { if (V.tab === 'pac') V.view = 'list'; render(); } } }, 20000);
+setInterval(() => { if (V.unlocked && !editing() && Date.now() - V.lastAct > LOCK_MIN * 60000) { V.unlocked = false; V.seg = 'all'; const wc = V.tab === 'caja'; if (wc) V.tab = 'age'; if ((V.tab === 'pac' || wc) && V.screen === 'app') { if (V.tab === 'pac') V.view = 'list'; render(); } } }, 20000);
 const keypad = () => `<div class="dots" id="dots"></div><div class="err" id="pinerr" style="text-align:center"></div>
   <div class="pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button type="button" data-k="${k}" aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>`).join('')}</div>`;
 // Conecta un teclado numérico de 4 cifras; onDone(code) se llama al completar
@@ -1191,8 +1211,8 @@ async function boot() {
    Google da permisos de una hora. Al abrir la app o volver a ella, si el permiso caduca pronto,
    la app da un salto rápido a Google y vuelve sola (sin pantallas si tu sesión de Google sigue abierta).
    Nunca lo hace con una ventana abierta ni mientras escribes. Todo se guarda antes en el dispositivo. */
-const busy = () => !!document.querySelector('dialog[open]') || !!(document.activeElement && document.activeElement.matches('input,textarea'));
-function saveUI() { try { sessionStorage.setItem('ui', JSON.stringify({ tab: V.tab, view: V.view === 'edit' ? 'list' : V.view, pid: V.pid, day: V.day, q: V.q, unl: V.unlocked ? V.lastAct : 0, y: scrollY })); } catch { } }
+const busy = () => editing() || !!document.querySelector('dialog[open]') || !!(document.activeElement && document.activeElement.matches('input,textarea'));
+function saveUI() { try { sessionStorage.setItem('ui', JSON.stringify({ tab: V.tab, view: V.view === 'edit' ? (V.pid ? 'ficha' : 'list') : V.view, pid: V.pid, day: V.day, q: V.q, unl: V.unlocked ? V.lastAct : 0, y: scrollY })); } catch { } }
 function restoreUI() {
   try {
     const u = JSON.parse(sessionStorage.getItem('ui') || 'null'); sessionStorage.removeItem('ui'); if (!u) return;

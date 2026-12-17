@@ -209,7 +209,9 @@ const Store = {
       let merged = d, remote = false;
       if (meta && meta.version !== this.version) {
         const r = await Crypto.dec(this.key, await Drive.read(meta.id));
-        merged = mergeData(d, r); remote = true;
+        merged = mergeData(d, r);
+        // solo cuenta como «cambios de otro dispositivo» si de verdad trae algo más nuevo
+        remote = Object.entries(r.mod || {}).some(([k, t]) => t > ((d.mod || {})[k] || 0)) || Object.entries(r.del || {}).some(([k, t]) => t > ((d.del || {})[k] || 0));
       }
       const box = await Crypto.enc(this.key, merged);
       const res = meta ? await Drive.update(meta.id, box) : await Drive.create(DATA_FILE, box);
