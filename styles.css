@@ -304,3 +304,7 @@ dialog .kb.keep[hidden] [data-kb]{visibility:hidden}
 .slots .sh.outh{background:var(--red2);color:var(--red)}
 .slot.cont{min-height:40px}.slot.cont .x{padding-top:9px}.slot.cont .t{padding-top:9px;color:var(--ink2)}
 .daylist{max-width:760px}
+/* Navidad (1 dic – 7 ene): copos fijos en la cabecera y gorro sobre el logo. Sin animación. */
+.top.xmas{background-color:var(--blue);background-image:radial-gradient(circle,rgba(255,255,255,.55) 1.2px,transparent 1.8px),radial-gradient(circle,rgba(255,255,255,.35) 1px,transparent 1.6px);background-size:46px 34px,29px 23px;background-position:7px 5px,20px 17px}
+.top.xmas .hat{position:absolute;width:30px;height:23px;left:8px;top:2px;transform:rotate(-14deg);pointer-events:none}
+.top.xmas #topback:not([hidden])~.hat{display:none}

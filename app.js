@@ -1,4 +1,4 @@
-const APP_VERSION = '1.5.3';
+const APP_VERSION = '1.5.4';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -33,6 +33,10 @@ const LOGO = `<path d="M32,6H44V18H56V30H44V42H32V30H20V18H32Z" fill="none" stro
 <path d="M38,42V50H31l-2.4-6.5-3.6,13-3.4-10-2.2,3.5H3" fill="none" stroke="#fff" stroke-width="6.4" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M38,42V50H31l-2.4-6.5-3.6,13-3.4-10-2.2,3.5H3" fill="none" stroke="#79c21f" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>`;
 $('#logo').innerHTML = LOGO;
+// Guiño navideño: solo del 1 de diciembre al 7 de enero (Reyes). Es CSS estático: no carga nada ni anima.
+{ const n = new Date(), mo = n.getMonth(), dd = n.getDate();
+  if (mo === 11 || (mo === 0 && dd <= 7)) { document.querySelector('.top').classList.add('xmas');
+    $('#logo').insertAdjacentHTML('afterend', '<svg class="hat" viewBox="0 0 40 30" aria-hidden="true"><path d="M4 24 C10 6 22 2 32 8 L36 18 C28 12 20 14 14 24Z" fill="#d6332a"/><rect x="2" y="21" width="22" height="7" rx="3.5" fill="#fff"/><circle cx="35" cy="19" r="4" fill="#fff"/></svg>'); } }
 $('#fav').href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff"/>${LOGO}</svg>`);
 
 /* ======= patologías y formas ======= */
