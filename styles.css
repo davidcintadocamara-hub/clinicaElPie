@@ -304,7 +304,20 @@ dialog .kb.keep[hidden] [data-kb]{visibility:hidden}
 .slots .sh.outh{background:var(--red2);color:var(--red)}
 .slot.cont{min-height:40px}.slot.cont .x{padding-top:9px}.slot.cont .t{padding-top:9px;color:var(--ink2)}
 .daylist{max-width:760px}
-/* Navidad (1 dic – 7 ene): copos fijos en la cabecera y gorro sobre el logo. Sin animación. */
-.top.xmas{background-color:var(--blue);background-image:radial-gradient(circle,rgba(255,255,255,.55) 1.2px,transparent 1.8px),radial-gradient(circle,rgba(255,255,255,.35) 1px,transparent 1.6px);background-size:46px 34px,29px 23px;background-position:7px 5px,20px 17px}
-.top.xmas .hat{position:absolute;width:30px;height:23px;left:8px;top:2px;transform:rotate(-14deg);pointer-events:none}
+/* Navidad (1 dic – 7 ene): nieve cayendo y figura que cruza, en una capa detrás de los botones (no recibe toques). */
+.top.xmas{overflow:hidden}
+.top.xmas>*:not(.xm){position:relative;z-index:1}
+.xm{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.xm i{position:absolute;left:0;right:0;top:-120px;height:calc(100% + 120px);will-change:transform}
+.xm .sn1{background:radial-gradient(circle,rgba(255,255,255,.95) 1.6px,transparent 2.3px) 7px 5px/46px 40px;animation:xsnow 7s linear infinite}
+.xm .sn2{background:radial-gradient(circle,rgba(255,255,255,.6) 1.1px,transparent 1.7px) 19px 13px/29px 30px;animation:xsnow 11s linear infinite}
+@keyframes xsnow{to{transform:translateY(120px)}}
+.xm .fig{position:absolute;bottom:2px;left:0;height:40px;width:auto;will-change:transform}
+.xm .santa{animation:xcross 18s linear infinite}
+.xm .reyes{animation:xcross 40s linear infinite}
+@keyframes xcross{0%{transform:translateX(-200px)}75%,100%{transform:translateX(calc(100vw + 20px))}}
+.xm .star{animation:xtw 1.6s ease-in-out infinite alternate}
+@keyframes xtw{to{opacity:.55}}
+.top.xmas .hat{position:absolute;width:30px;height:23px;left:8px;top:2px;transform:rotate(-14deg);pointer-events:none;z-index:2}
 .top.xmas #topback:not([hidden])~.hat{display:none}
+@media(prefers-reduced-motion:reduce){.xm i,.xm .fig,.xm .star{animation:none}.xm .fig{display:none}}
