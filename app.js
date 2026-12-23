@@ -1,4 +1,4 @@
-const APP_VERSION = '1.5.5';
+const APP_VERSION = '1.6.0';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -967,9 +967,10 @@ function editCita(id) {
     const commit = () => { c.texto = dl.querySelector('#et').value.trim() || c.texto; c.dur = dur; c.pacienteId = link || null; if (est !== est0) c.estado = est; save(); };
     // «Cambiar día/hora» en la franja de arriba (la de «Ocultar teclado»), siempre visible
     const kb = dl.querySelector('.kb'); kb.classList.add('keep');
-    kb.insertAdjacentHTML('afterbegin', '<button type="button" class="btn sm" id="cmv">📅 Cambiar día/hora</button>');
+    kb.insertAdjacentHTML('afterbegin', '<button type="button" class="btn sm" id="cmv">📅 Cambiar día/hora</button><button type="button" class="btn sm" id="cjus">📄 Justificante</button>');
     dl.querySelector('#cmv').onclick = () => { commit(); dl.close(); V.moving = c.id; V.prefill = null; V.tab = 'age'; render(); scrollTo(0, 0); };
     dl.querySelector('#cok').onclick = () => { commit(); dl.close(); keepScroll(render); toast('Cita guardada'); };
+    dl.querySelector('#cjus').onclick = () => { commit(); dl.close(); keepScroll(render); justDlg(c); };
     dl.querySelector('#cdel').onclick = () => { dl.close(); const i = D.citas.indexOf(c); D.citas.splice(i, 1); save(); keepScroll(render); toast('Cita borrada', () => { D.citas.push(c); save(); keepScroll(render); }); };
   }, true);
 }
@@ -1181,24 +1182,104 @@ async function cajaPDF() {
   reset(); sharePDF(blob, name);
 }
 // En el móvil abre el menú de compartir (guardar en Archivos, imprimir, WhatsApp, correo…). En el ordenador lo descarga.
-async function sharePDF(blob, name) {
+async function sharePDF(blob, name, what = 'Informe') {
   const file = new File([blob], name, { type: 'application/pdf' });
   const mobile = matchMedia('(pointer:coarse)').matches;
   if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
     // si el navegador pide un toque más, se ofrece un botón
-    return dlg(`<h2>Informe listo</h2><p>${esc(name)}</p><div class="acts"><span class="sp"></span><button class="btn" data-x>Cerrar</button><button class="btn pri" id="shr">Compartir o guardar</button></div>`, d => {
-      d.querySelector('#shr').onclick = async () => { d.close(); try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name !== 'AbortError') dlPDF(blob, name); } };
+    return dlg(`<h2>${what} listo</h2><p>${esc(name)}</p><div class="acts"><span class="sp"></span><button class="btn" data-x>Cerrar</button><button class="btn pri" id="shr">Compartir o guardar</button></div>`, d => {
+      d.querySelector('#shr').onclick = async () => { d.close(); try { await navigator.share({ files: [file], title: name }); } catch (e) { if (e.name !== 'AbortError') dlPDF(blob, name, what); } };
     });
   }
-  dlPDF(blob, name);
+  dlPDF(blob, name, what);
 }
-function dlPDF(blob, name) {
+function dlPDF(blob, name, what = 'Informe') {
   const u = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(u), 60000);
-  toast('Informe descargado');
+  toast(what + ' descargado');
+}
+
+/* ======= JUSTIFICANTE DE ASISTENCIA: desde la cita, texto editable y PDF para WhatsApp o correo ======= */
+const CLINICA = { nombre: 'Clínica El Pie', dir: 'Avd Constitución local, 29500 Álora', tel: '691430741', nif: '45746874N', colg: '1469', podologo: 'Antonio Ángel Fernández Romero', firma: 'Ángel Fernández Romero' };
+const JUST_TXT = 'El/la paciente {nombre} ha acudido hoy, {fecha}, a consulta podológica a las {hora}.';
+const justFill = (tpl, v) => {
+  let t = tpl || JUST_TXT;
+  if (!v.hora) t = t.replace(/\s*a las \{hora\}/, '').replace('{hora}', '');
+  return t.replace(/\{nombre\}/g, v.nombre).replace(/\{fecha\}/g, v.fecha).replace(/\{hora\}/g, v.hora);
+};
+function justDlg(c) {
+  const p = c.pacienteId && pat(c.pacienteId);
+  const nom0 = p ? p.nombre : c.texto.replace(/[\d ]{9,}/, '').replace(/\b[ph]\d+\b/i, '').trim();
+  dlg(`<h2>Justificante de asistencia</h2>
+    <label class="f" for="jn">Paciente</label><input id="jn" type="text" value="${esc(nom0)}" autocomplete="off">
+    <div class="row" style="gap:10px"><div style="flex:1"><label class="f" for="jf">Fecha</label><input id="jf" type="date" value="${c.fecha}"></div>
+      <div style="flex:1"><label class="f" for="jh">Hora</label><input id="jh" type="time" value="${c.hora || ''}"></div></div>
+    <label class="f" for="jt">Texto del justificante</label><textarea id="jt" rows="5"></textarea>
+    <label class="chk" style="margin-top:8px;display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="jdef"> Usar este texto a partir de ahora</label>
+    <p class="muted" style="font-size:13px;margin-top:6px">Al compartir se crea el PDF y se abre el menú del teléfono: elige WhatsApp o correo y el contacto.</p>
+    <div class="acts"><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="jok">Compartir PDF</button></div>`, d => {
+    const q = x => d.querySelector(x), vals = () => ({ nombre: q('#jn').value.trim(), fecha: q('#jf').value ? fmt(q('#jf').value) : '', hora: q('#jh').value });
+    let touched = false;
+    const regen = () => { if (!touched) q('#jt').value = justFill(D.justTxt, vals()); };
+    regen();
+    q('#jt').oninput = () => { touched = true; };
+    ['#jn', '#jf', '#jh'].forEach(x => q(x).oninput = regen);
+    q('#jok').onclick = async () => {
+      const v = vals(), txt = q('#jt').value.trim();
+      if (!v.nombre || !txt) return toast('Falta el nombre o el texto');
+      if (q('#jdef').checked) {
+        let t = txt; [['nombre', v.nombre], ['fecha', v.fecha], ['hora', v.hora]].forEach(([k, x]) => { if (x) t = t.split(x).join('{' + k + '}'); });
+        D.justTxt = t; save();
+      }
+      const b = q('#jok'); b.disabled = true; b.textContent = 'Preparando…';
+      try { await justPDF(v, txt); d.close(); }
+      catch { b.disabled = false; b.textContent = 'Compartir PDF'; toast('No se pudo preparar el PDF. Comprueba la conexión.'); }
+    };
+  });
+}
+async function justPDF(v, txt) {
+  const J = await loadPDF(), logo = await logoPNG();
+  const doc = new J({ unit: 'mm', format: 'a4' }), L = 25, W = 160, K = CLINICA;
+  doc.setTextColor(20, 26, 51);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(26); doc.text(K.nombre, L, 34);
+  doc.setFontSize(10);
+  [K.dir, `Telf: ${K.tel}   NIF: ${K.nif}`, `Nº Colg: ${K.colg}`, `Podólogo: ${K.podologo}`].forEach((t, i) => doc.text(t, L, 42 + i * 5));
+  if (logo) doc.addImage(logo, 'PNG', 150, 20, 32, 32);
+  doc.setDrawColor(20, 26, 51); doc.setLineWidth(0.7); doc.line(L, 74, L + W, 74); doc.line(L, 88, L + W, 88);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Justificante Podológico', 105, 83.5, { align: 'center' });
+  // texto con el nombre, la fecha y la hora en negrita, partido en líneas
+  doc.setFontSize(11.5);
+  const marks = [v.nombre, v.fecha, v.hora].filter(Boolean);
+  const words = [];
+  txt.split(/\n/).forEach((para, pi) => {
+    if (pi) words.push({ br: true });
+    let rest = para; const segs = [];
+    while (rest) {
+      let at = -1, m = '';
+      marks.forEach(x => { const i = rest.indexOf(x); if (i >= 0 && (at < 0 || i < at)) { at = i; m = x; } });
+      if (at < 0) { segs.push([rest, false]); break; }
+      if (at) segs.push([rest.slice(0, at), false]);
+      segs.push([m, true]); rest = rest.slice(at + m.length);
+    }
+    segs.forEach(([t, bold]) => t.split(/(\s+)/).forEach(w => { if (w) words.push({ w, bold }); }));
+  });
+  let x = L, y = 104; const lh = 6.2;
+  words.forEach(o => {
+    if (o.br) { x = L; y += lh; return; }
+    if (/^\s+$/.test(o.w)) { if (x > L) x += doc.setFont('helvetica', 'normal').getTextWidth(' '); return; }
+    doc.setFont('helvetica', o.bold ? 'bold' : 'normal');
+    const w = doc.getTextWidth(o.w);
+    if (x + w > L + W && x > L) { x = L; y += lh; }
+    doc.text(o.w, x, y); x += w;
+  });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5);
+  const fy = Math.max(y + 40, 190);
+  doc.text('Atentamente', L, fy); doc.text(K.firma, L, fy + 6); doc.text('Colg. ' + K.colg, L, fy + 12);
+  const name = `Justificante ${v.nombre} ${v.fecha.replace(/\//g, '-')}.pdf`.replace(/[\\/:*?"<>|]/g, '');
+  await sharePDF(doc.output('blob'), name, 'Justificante');
 }
 
 /* ======= PIN: solo para abrir fichas. La agenda y el vínculo de citas funcionan sin PIN ======= */

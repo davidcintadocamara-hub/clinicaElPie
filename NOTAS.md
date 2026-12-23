@@ -1,6 +1,6 @@
 # Notas del proyecto: app de la clínica podológica
 
-Última versión: **1.5.5** (23/12/2026).
+Última versión: **1.6.0** (23/12/2026).
 
 ## Dónde está todo
 - **App:** https://davidcintadocamara-hub.github.io/clinicaElPie/ (se instala en el móvil desde el navegador, ver menú Drive → «Cómo instalarla en el móvil»).
@@ -52,6 +52,7 @@
 - **1.3.3**: lista de pacientes ordenada por número de paciente.
 - **1.3.4**: arreglo importante: al rellenar una ficha (sobre todo creada desde una cita) los campos se podían vaciar. Causas: una sincronización con Drive repintaba la pantalla y ponía los valores guardados encima de lo escrito, y al volver a la app la renovación de Google cerraba el formulario. Ahora la ficha se guarda campo a campo mientras se escribe, no se repinta ni se renueva Google con el formulario abierto, y «Cancelar» deshace lo escrito. Además solo se repinta por sincronización si de verdad llegaron cambios de otro dispositivo.
 - **1.3.5**: la causa de fondo del mismo fallo: cada sincronización con Drive creaba copias nuevas de los pacientes en memoria y el formulario abierto seguía escribiendo en la copia vieja (se perdía al guardar). Ahora la sincronización actualiza los mismos objetos (`keepRefs`), así ninguna pantalla ni ventana abierta pierde lo escrito.
+- **1.6.0**: justificante de asistencia. Botón «📄 Justificante» en la franja de arriba de la cita (junto a «Cambiar día/hora»). Rellena paciente (de la ficha, o el texto de la cita), fecha y hora; texto editable; casilla «Usar este texto a partir de ahora» (se guarda como plantilla {nombre} {fecha} {hora} en `D.justTxt`, registro `j::texto`, sincronizado). PDF A4 con el diseño de su ejemplo (Clínica El Pie, Avd Constitución local 29500 Álora, Telf 691430741, NIF 45746874N, Nº Colg 1469 —confirmado por David—, Podólogo Antonio Ángel Fernández Romero; firma «Ángel Fernández Romero, Colg. 1469»), nombre/fecha/hora en negrita, y se comparte con el menú del teléfono (WhatsApp, correo…). Sin firma ni sello de imagen por ahora. Datos en `CLINICA` en app.js.
 - **1.5.5**: Navidad animada en la cabecera (a petición de David): nieve cayendo y, hasta el 25/12, Papá Noel en trineo cruzando (18 s); del 26/12 al 7/1, los tres Reyes en camello siguiendo la estrella (40 s). Solo CSS con transform en una capa detrás de los botones y sin toques (pointer-events:none); sin archivos nuevos. Se apaga solo el 8/1 y con «reducir movimiento».
 - **1.5.4**: guiño navideño solo del 1 de diciembre al 7 de enero (se quita solo): copos fijos en la cabecera y gorro rojo sobre el logo. Solo CSS y un SVG mínimo, sin animación ni archivos nuevos.
 - **1.5.3**: quitada la tarjeta «Huecos libres» (a petición de David): las citas se dan tocando las franjas verdes «libre» de la lista de «Citas dadas».

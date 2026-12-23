@@ -125,6 +125,7 @@ function recordsOf(d) {
   r.set('s::semana', { v: d.semana });
   if (d.pin) r.set('x::pin', d.pin);
   if (d.tarifas) r.set('t::tarifas', { v: d.tarifas });
+  if (d.justTxt) r.set('j::texto', { v: d.justTxt });
   return r;
 }
 function buildData(recs, legendOrder) {
@@ -139,6 +140,7 @@ function buildData(recs, legendOrder) {
     else if (t === 's') d.semana = val.v;
     else if (t === 'x') d.pin = val;
     else if (t === 't') d.tarifas = val.v;
+    else if (t === 'j') d.justTxt = val.v;
   }
   d.pacientes = [...P.values()];
   if (legendOrder) d.legend.sort((a, b) => { const ia = legendOrder.indexOf(a.id), ib = legendOrder.indexOf(b.id); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); });
