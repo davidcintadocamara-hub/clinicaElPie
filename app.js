@@ -1,4 +1,4 @@
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -356,7 +356,8 @@ function fichaHTML() {
       <div><b>Antecedentes</b>${esc(p.antecedentes) || '<span class="muted">—</span>'}</div>
       <div><b>Medicación</b>${esc(p.medicacion) || '<span class="muted">—</span>'}</div>
       ${p.alergias ? '' : '<div><b>Alergias</b><span class="muted">Ninguna registrada</span></div>'}
-    </div>${nxt ? `<div class="nextc">Próxima cita: <b>${longDate(nxt.fecha)}, ${nxt.hora || 'sin hora'}</b></div>` : ''}</section>
+    </div>${nxt ? `<div class="nextc">Próxima cita: <b>${longDate(nxt.fecha)}, ${nxt.hora || 'sin hora'}</b></div>` : ''}
+    <button class="btn sm" id="pjus" style="margin-top:10px">📄 Justificante de asistencia</button></section>
     <div class="cols">
       <div>
         <section class="card">
@@ -496,6 +497,7 @@ function bindFicha() {
   const p = pat(V.pid);
   $('#topback').onclick = () => { V.view = 'list'; render(); scrollTo(0, 0); };
   $('#edit').onclick = () => { V.view = 'edit'; render(); };
+  $('#pjus').onclick = () => justFromPat(pat(V.pid));
   $$('.mot').forEach(b => b.onclick = () => {
     b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on'));
     saveVisit(); $('#cobro').innerHTML = cobroHTML(p, curVisit(p)); bindCobro();
@@ -1208,10 +1210,25 @@ const JUST_TXT = 'El/la paciente {nombre} ha acudido hoy, {fecha}, a consulta po
 const justFill = (tpl, v) => {
   let t = tpl || JUST_TXT;
   if (!v.hora) t = t.replace(/\s*a las \{hora\}/, '').replace('{hora}', '');
+  // si no es de hoy, «hoy, {fecha}» pasa a «el día {fecha}»
+  if (v.fecha && v.fecha !== fmt(today())) t = t.replace(/\bhoy,?\s*\{fecha\},?/i, 'el día {fecha}');
   return t.replace(/\{nombre\}/g, v.nombre).replace(/\{fecha\}/g, v.fecha).replace(/\{hora\}/g, v.hora);
 };
-function justDlg(c) {
-  const p = c.pacienteId && pat(c.pacienteId);
+// Desde la ficha: la cita de hoy (la que esté en curso o la última ya empezada); si no hay, la cita pasada más
+// reciente a la que vino; si no, el último día con visita apuntada; y si nada, hoy. Nunca una cita futura.
+function justFromPat(p) {
+  const t = today(), now = toHM(new Date().getHours() * 60 + new Date().getMinutes());
+  const mine = D.citas.filter(c => c.pacienteId === p.id && estadoOf(c) !== 'no');
+  const hoy = mine.filter(c => c.fecha === t).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+  const cur = hoy.filter(c => !c.hora || c.hora <= now).pop() || hoy[0];
+  const past = mine.filter(c => c.fecha < t).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || ''))).pop();
+  const c = cur || past;
+  const lv = lastVisit(p);
+  if (c && !(lv && lv > c.fecha)) return justDlg(c, p);
+  justDlg({ fecha: lv || t, hora: '', texto: p.nombre }, p);
+}
+function justDlg(c, pp) {
+  const p = pp || (c.pacienteId && pat(c.pacienteId));
   const nom0 = p ? p.nombre : c.texto.replace(/[\d ]{9,}/, '').replace(/\b[ph]\d+\b/i, '').trim();
   dlg(`<h2>Justificante de asistencia</h2>
     <label class="f" for="jn">Paciente</label><input id="jn" type="text" value="${esc(nom0)}" autocomplete="off">
