@@ -1,4 +1,4 @@
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.7.0';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -804,7 +804,9 @@ function citaRow(c, out) {
   const stt = es ? `<span class="st">${EST[es]}</span>` : '';
   const dsd = c.desde ? `<span class="desde">cambiada desde el ${fmt(c.desde.slice(0, 10)).slice(0, 5)}${c.desde.length > 10 ? ' ' + c.desde.slice(11) : ''}</span>` : '';
   const mvg = V.moving === c.id ? ' moving' : '';
-  const lk = `<span class="lk ${p ? 'ok' : ''}">${p ? `✓ Ficha: P${p.num} ${esc(p.nombre)}` : 'Sin vincular a ficha'}</span>`;
+  const lk = `<span class="lk ${p ? 'ok' : ''}">${p ? `✓ Ficha: P${p.num} ${esc(p.nombre)}` : 'Sin vincular a ficha'}</span>`
+    + (c.grupo ? `<span class="grp">👥 Vienen juntos: ${D.citas.filter(x => x.grupo === c.grupo && x !== c).map(x => esc((x.pacienteId && pat(x.pacienteId) || {}).nombre || x.texto).split(' ')[0]).join(', ')}</span>` : '')
+    + (c.tel ? `<span class="pmeta">📞 ${esc(c.tel)} (de quien llamó)</span>` : '');
   if (!c.hora) return `<li class="slot busy nh ${es}${mvg}" data-c="${c.id}"><span class="x" style="padding-left:14px"><b>${esc(c.texto)}</b>${dm}${lk}${dsd}</span>${stt}</li>`;
   return `<li class="slot busy ${c.dur > 20 ? 'long' : ''} ${out ? 'out' : ''} ${es}${mvg}" data-c="${c.id}"><span class="t">${c.hora}</span>
     <span class="x"><b>${esc(c.texto)}</b>${dm}${lk}${dsd}${c.dur > 20 ? `<span class="du2">${c.hora}–${toHM(toMin(c.hora) + c.dur)}</span>` : ''}</span>${stt}</li>`;
@@ -871,46 +873,108 @@ function moveCita(d, hm) {
   toast(`Cita cambiada · ${fmt(d).slice(0, 5)} ${hm || 'sin hora'}`, () => { Object.assign(c, prev); if (prev.estado === undefined) delete c.estado; if (prev.desde === undefined) delete c.desde; save(); keepScroll(render); });
 }
 function newCita(d, hm) {
-  const max = hm ? freeFrom(d, hm) : 20;
-  let dur = 20;
-  dlg(`<h2>${hm || 'Sin hora'} · ${longDate(d)}</h2>${hm ? '' : '<p class="muted" style="font-size:14px;margin-bottom:8px">Para quien se pasa cuando puede. Ocupa un hueco cuando llegue.</p>'}
-    <form id="cf"><input id="ct" type="text" placeholder="Nombre, P975 o teléfono" autocomplete="off" enterkeyhint="done" style="font-size:18px;min-height:54px">
-    <div id="ns"></div>
-    ${hm ? `<label class="f">Duración</label>${durSeg(max, dur)}` : ''}
-    <div class="acts"><button class="btn" type="button" data-x>Cancelar</button><button class="btn pri" type="submit" style="flex:1;min-height:52px;font-size:17px">Guardar cita</button></div></form>`, dl => {
-    const ct = dl.querySelector('#ct'), ns = dl.querySelector('#ns'); let link = null;
-    // mientras escribes, fichas que encajan: un toque y la cita queda vinculada
+  // Una llamada, una o varias personas. La 1ª va en el hueco tocado; cada «+ Otra persona» va seguida de la
+  // anterior o, si no cabe, en el siguiente hueco libre del día (se avisa). Cada una con su ficha y duración.
+  const P = [{ texto: V.prefill ? V.prefill.texto : '', link: null, nuevo: false, dur: 20, hora: hm, manual: false, warn: '' }];
+  const cs0 = citasOf(d), tu = turnsOf(d);
+  const overl = (s, du, upto) => cs0.some(c => toMin(c.hora) < s + du && toMin(c.hora) + c.dur > s)
+    || P.slice(0, upto).some(q => q.hora && toMin(q.hora) < s + du && toMin(q.hora) + q.dur > s);
+  const inTurn = (s, du) => tu.some(k => toMin(TURNOS[k][1]) <= s && s + du <= toMin(TURNOS[k][2]));
+  const plan = () => {
+    if (!hm) return;
+    for (let i = 1; i < P.length; i++) {
+      const q = P[i], prev = P[i - 1]; q.warn = '';
+      if (q.manual) { if (q.hora && overl(toMin(q.hora), q.dur, i)) q.warn = 'choca'; continue; }
+      if (!prev.hora) { q.hora = null; q.warn = 'nohay'; continue; }
+      const e = toMin(prev.hora) + prev.dur;
+      if (!overl(e, q.dur, i) && (inTurn(e, q.dur) || !inTurn(toMin(prev.hora), prev.dur))) { q.hora = toHM(e); continue; }
+      let f = null;
+      for (let s = Math.ceil(e / 20) * 20; s + q.dur <= 24 * 60; s += 20) if (inTurn(s, q.dur) && !overl(s, q.dur, i)) { f = s; break; }
+      q.hora = f == null ? null : toHM(f); q.warn = f == null ? 'nohay' : 'salto';
+    }
+  };
+  const max0 = hm ? freeFrom(d, hm) : 20;
+  const segI = (i, q) => `<div class="seg"${i ? '' : ' id="dur"'} data-di="${i}">${[20, 40, 60].map(n => `<button type="button" data-n="${n}" class="${n === q.dur ? 'on' : ''}" ${!i && n > max0 ? 'disabled' : ''}>${n} min</button>`).join('')}</div>`;
+  const WARN = { salto: 'No cabía seguida: la pongo en el siguiente hueco libre.', nohay: 'No queda hueco libre este día: pon la hora a mano.', choca: 'Esa hora ya está ocupada: elige otra.' };
+  dlg(`<h2 id="nch">${hm || 'Sin hora'} · ${longDate(d)}</h2>${hm ? '' : '<p class="muted" style="font-size:14px;margin-bottom:8px">Para quien se pasa cuando puede. Ocupa un hueco cuando llegue.</p>'}
+    <form id="cf"><div id="pp"></div>
+    <button type="button" class="btn full" id="addp" style="margin-top:12px">+ Otra persona</button>
+    <div class="acts"><button class="btn" type="button" data-x>Cancelar</button><button class="btn pri" type="submit" id="csv" style="flex:1;min-height:52px;font-size:17px">Guardar cita</button></div></form>`, dl => {
+    const pp = dl.querySelector('#pp'), multi = () => P.length > 1;
     const card = p => `<span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b>${p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : ''}<br><span class="pmeta">${esc(p.tel || 'sin teléfono')}</span></span>`;
-    const paintNs = () => {
-      const p = link && pat(link);
-      if (p) { ns.innerHTML = `<div class="sugg linked"><button type="button" id="nsx">${card(p)}<span class="lk ok">✓ Vinculada<br><u>quitar</u></span></button></div>`; ns.querySelector('#nsx').onclick = () => { link = null; paintNs(); ct.focus(); }; return; }
-      const q = ct.value.trim();
-      if (q.length < 2) { ns.innerHTML = ''; return; }
+    const blk = i => pp.querySelector(`.pb[data-i="${i}"]`);
+    // la hora y el aviso de cada persona (sin repintar los campos, para no perder lo escrito)
+    const paintTimes = () => {
+      plan();
+      P.forEach((q, i) => { const b = blk(i); if (!b) return;
+        const ti = b.querySelector('.pth'); if (ti && document.activeElement !== ti) ti.value = q.hora || '';
+        const w = b.querySelector('.pw'); if (w) { w.textContent = WARN[q.warn] || ''; w.hidden = !q.warn; w.className = 'pw ' + (q.warn === 'salto' ? 'info' : 'bad'); } });
+      dl.querySelector('#csv').textContent = multi() ? `Guardar ${P.length} citas` : 'Guardar cita';
+    };
+    const paintNs = i => {
+      const q = P[i], b = blk(i), ns = b.querySelector('.ns'), ct = b.querySelector('input.ct'), p = q.link && pat(q.link);
+      if (p) { ns.innerHTML = `<div class="sugg linked"><button type="button" class="nsx">${card(p)}<span class="lk ok">✓ Vinculada<br><u>quitar</u></span></button></div>`; ns.querySelector('.nsx').onclick = () => { q.link = null; paintNs(i); ct.focus(); }; return; }
+      if (q.nuevo) { ns.innerHTML = `<div class="sugg linked"><button type="button" class="nsx"><span class="num">🆕</span><span style="flex:1"><b>Ficha nueva</b><br><span class="pmeta">se crea al guardar</span></span><span class="lk ok">✓<br><u>quitar</u></span></button></div>`; ns.querySelector('.nsx').onclick = () => { q.nuevo = false; paintNs(i); ct.focus(); }; return; }
+      const t = ct.value.trim();
+      if (t.length < 2) { ns.innerHTML = ''; return; }
       const seen = new Set(), l = [];
-      [...suggest(q), ...D.pacientes.filter(x => matches(x, q))].forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); l.push(x); } });
+      [...suggest(t), ...D.pacientes.filter(x => matches(x, t))].forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); l.push(x); } });
       ns.innerHTML = (l.length ? `<p class="muted" style="font-size:13px;margin:6px 0 0">Toca para vincular a su ficha:</p><div class="sugg">${l.slice(0, 4).map(x => `<button type="button" data-nl="${x.id}">${card(x)}</button>`).join('')}</div>` : '')
-        + `<button type="button" class="btn sm full" id="nsnew" style="margin-top:8px">+ Paciente nuevo: guardar la cita y crear su ficha</button>`;
-      ns.querySelectorAll('[data-nl]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => { link = b.dataset.nl; paintNs(); }; });
-      ns.querySelector('#nsnew').onclick = () => {
-        const texto = ct.value.trim(); if (!texto) return;
-        const np = newPatFromText(texto);
-        const c = { id: uid(), fecha: d, hora: hm, dur, texto, pacienteId: np.id, creada: new Date().toISOString() };
-        D.citas.push(c); V.prefill = null; save(); dl.close();
-        withPin(() => { V.pid = np.id; V.view = 'edit'; V.tab = 'pac'; V.backToAge = true; render(); scrollTo(0, 0); });
-        toast(`Cita guardada. Completa la ficha P${np.num}`);
-      };
+        + `<button type="button" class="btn sm full nsnew" ${i ? '' : 'id="nsnew"'} style="margin-top:8px">+ Paciente nuevo: ${multi() ? 'crear su ficha al guardar' : 'guardar la cita y crear su ficha'}</button>`;
+      ns.querySelectorAll('[data-nl]').forEach(x => { x.onmousedown = e => e.preventDefault(); x.onclick = () => { q.link = x.dataset.nl; paintNs(i); }; });
+      ns.querySelector('.nsnew').onclick = () => { if (!ct.value.trim()) return; q.nuevo = true; if (multi()) paintNs(i); else submit(); };
     };
-    ct.addEventListener('input', paintNs);
-    if (V.prefill) ct.value = V.prefill.texto; setTimeout(() => ct.focus(), 30); paintNs();
-    dl.querySelectorAll('#dur button').forEach(b => b.onclick = () => { dur = +b.dataset.n; dl.querySelectorAll('#dur button').forEach(x => x.classList.toggle('on', x === b)); });
-    dl.querySelector('#cf').onsubmit = e => {
-      e.preventDefault();
-      const texto = ct.value.trim(); if (!texto) { ct.focus(); return; }
-      const c = { id: uid(), fecha: d, hora: hm, dur, texto, pacienteId: null, creada: new Date().toISOString() };
-      if (link && pat(link)) c.pacienteId = link; else autoLink(c);
-      D.citas.push(c); V.prefill = null; save(); dl.close(); keepScroll(render);
-      toast(`Cita guardada · ${hm || 'sin hora'}`, () => { D.citas = D.citas.filter(x => x !== c); save(); keepScroll(render); });
+    const paintAll = () => {
+      pp.innerHTML = P.map((q, i) => `<div class="pb${multi() ? ' multi' : ''}" data-i="${i}">
+        ${multi() ? `<div class="pbh"><b>Persona ${i + 1}</b>${hm ? (i ? `<input type="time" class="pth" step="1200" value="${q.hora || ''}" aria-label="Hora de la persona ${i + 1}">` : `<span class="pt0">${hm}</span>`) : ''}${i ? `<button type="button" class="btn sm del pdel" aria-label="Quitar persona ${i + 1}">✕</button>` : ''}</div>` : ''}
+        <input class="ct" ${i ? '' : 'id="ct"'} type="text" placeholder="${i ? 'Nombre, P975 o teléfono de la otra persona' : 'Nombre, P975 o teléfono'}" autocomplete="off" enterkeyhint="done" style="font-size:18px;min-height:54px" value="${esc(q.texto)}">
+        <div class="ns"${i ? '' : ' id="ns"'}></div>
+        ${hm ? `<label class="f">Duración</label>${segI(i, q)}` : ''}
+        <p class="pw" hidden></p></div>`).join('');
+      P.forEach((q, i) => {
+        const b = blk(i), ct = b.querySelector('input.ct');
+        ct.addEventListener('input', () => { q.texto = ct.value; paintNs(i); });
+        b.querySelectorAll('.seg button').forEach(x => x.onclick = () => { q.dur = +x.dataset.n; b.querySelectorAll('.seg button').forEach(y => y.classList.toggle('on', y === x)); paintTimes(); });
+        const ti = b.querySelector('.pth'); if (ti) ti.onchange = () => { if (ti.value) { q.hora = ti.value; q.manual = true; } else q.manual = false; paintTimes(); };
+        const dx = b.querySelector('.pdel'); if (dx) dx.onclick = () => { P.splice(i, 1); paintAll(); };
+        paintNs(i);
+      });
+      paintTimes();
     };
+    dl.querySelector('#addp').onclick = () => {
+      P.push({ texto: '', link: null, nuevo: false, dur: 20, hora: null, manual: false, warn: '' });
+      paintAll(); const b = blk(P.length - 1); b.querySelector('input.ct').focus(); b.scrollIntoView({ block: 'nearest' });
+    };
+    const submit = () => {
+      P.forEach((q, i) => { q.texto = blk(i).querySelector('input.ct').value.trim(); });
+      const e0 = P.findIndex(q => !q.texto);
+      if (e0 >= 0) { if (e0) toast(`Escribe quién es la persona ${e0 + 1}, o quítala con ✕`); blk(e0).querySelector('input.ct').focus(); return; }
+      plan();
+      const bad = P.findIndex(q => hm && (!q.hora || q.warn === 'choca'));
+      if (bad >= 0) { paintTimes(); toast(`Revisa la hora de la persona ${bad + 1}`); blk(bad).scrollIntoView({ block: 'nearest' }); return; }
+      // teléfono de quien llama, para los que no tienen uno propio
+      const p0 = P[0].link && pat(P[0].link), tel0 = (P[0].texto.match(/[\d ]{9,}/) || [''])[0].trim() || (p0 && p0.tel) || '';
+      const g = multi() ? uid() : null, now = new Date().toISOString(), made = [], news = [];
+      P.forEach((q, i) => {
+        const c = { id: uid(), fecha: d, hora: hm ? q.hora : null, dur: q.dur, texto: q.texto, pacienteId: null, creada: now };
+        if (q.link && pat(q.link)) c.pacienteId = q.link;
+        else if (q.nuevo) { const np = newPatFromText(q.texto); c.pacienteId = np.id; news.push(np); }
+        else autoLink(c);
+        if (g) c.grupo = g;
+        const own = /[\d ]{9,}/.test(q.texto) || (c.pacienteId && (pat(c.pacienteId) || {}).tel);
+        if (i && !own && tel0) c.tel = tel0;
+        D.citas.push(c); made.push(c);
+      });
+      V.prefill = null; save(); dl.close();
+      const undo = () => { D.citas = D.citas.filter(x => !made.includes(x)); save(); keepScroll(render); };
+      const msg = made.length > 1 ? `${made.length} citas guardadas · ${made.map(c => c.hora || 'sin hora').join(', ')}` : `Cita guardada · ${hm || 'sin hora'}`;
+      if (news.length) {
+        withPin(() => { V.pid = news[0].id; V.view = 'edit'; V.tab = 'pac'; V.backToAge = true; render(); scrollTo(0, 0); });
+        toast(news.length > 1 ? `${msg}. Completa las fichas nuevas (P${news.map(p => p.num).join(', P')})` : `${made.length > 1 ? msg : 'Cita guardada'}. Completa la ficha P${news[0].num}`);
+      } else { keepScroll(render); toast(msg, undo); }
+    };
+    dl.querySelector('#cf').onsubmit = e => { e.preventDefault(); submit(); };
+    paintAll(); setTimeout(() => blk(0).querySelector('input.ct').focus(), 30);
   }, true);
 }
 function suggest(texto) {

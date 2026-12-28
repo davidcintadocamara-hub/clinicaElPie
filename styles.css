@@ -322,3 +322,13 @@ dialog .kb.keep{flex-wrap:wrap;justify-content:flex-start}dialog .kb.keep .btn{w
 .top.xmas .hat{position:absolute;width:30px;height:23px;left:8px;top:2px;transform:rotate(-14deg);pointer-events:none;z-index:2}
 .top.xmas #topback:not([hidden])~.hat{display:none}
 @media(prefers-reduced-motion:reduce){.xm i,.xm .fig,.xm .star{animation:none}.xm .fig{display:none}}
+/* Varias personas en una llamada */
+.pb.multi{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px 12px;margin-top:10px}
+.pbh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.pbh b{flex:1;font-size:16px}
+.pbh .pt0{font-weight:800;font-variant-numeric:tabular-nums}
+.pbh .pth{width:auto;min-height:40px;padding:4px 8px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+.pbh .pdel{min-width:40px}
+.pw{font-size:13px;font-weight:700;margin-top:8px;padding:6px 10px;border-radius:10px}
+.pw.info{background:#fff4dc;color:#8a5a00}.pw.bad{background:var(--red2);color:var(--red)}
+.slot .grp{display:block;font-size:13px;font-weight:700;color:var(--blue)}
