@@ -1,4 +1,4 @@
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.7.2';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -1010,7 +1010,7 @@ function editCita(id) {
       box.innerHTML = (s.length ? '<p class="muted" style="font-size:14px">¿Es alguno de estos?</p>' : '<p class="muted" style="font-size:14px">No encuentro ninguna ficha parecida. Busca otra:</p>') +
         `<div class="sugg">${s.map(p => `<button data-l="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b>${p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : ''}<br><span class="pmeta">${esc(p.tel)}</span></span></button>`).join('')}</div>
         <input id="ls" type="search" placeholder="Buscar ficha por nombre, número o teléfono" style="margin-top:8px"><div class="sugg" id="lsr"></div>
-        <button class="btn full bigb pri2" id="newp" style="margin-top:10px">+ Crear ficha nueva con esta cita</button>`;
+        <button class="btn full bigb pri2" id="newp" style="margin-top:10px">+ Crear nueva ficha</button>`;
       box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { link = b.dataset.l; paintLink(); });
       const ls = box.querySelector('#ls');
       ls.oninput = () => {
