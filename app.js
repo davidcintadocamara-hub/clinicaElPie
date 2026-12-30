@@ -1,4 +1,4 @@
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 {
 /* ======= utilidades ======= */
 const $ = (s, e = document) => e.querySelector(s);
@@ -920,7 +920,7 @@ function newCita(d, hm) {
       const seen = new Set(), l = [];
       [...suggest(t), ...D.pacientes.filter(x => matches(x, t))].forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); l.push(x); } });
       ns.innerHTML = (l.length ? `<p class="muted" style="font-size:13px;margin:6px 0 0">Toca para vincular a su ficha:</p><div class="sugg">${l.slice(0, 4).map(x => `<button type="button" data-nl="${x.id}">${card(x)}</button>`).join('')}</div>` : '')
-        + `<button type="button" class="btn sm full nsnew" ${i ? '' : 'id="nsnew"'} style="margin-top:8px">+ Paciente nuevo: ${multi() ? 'crear su ficha al guardar' : 'guardar la cita y crear su ficha'}</button>`;
+        + `<button type="button" class="btn full bigb pri2 nsnew" ${i ? '' : 'id="nsnew"'} style="margin-top:8px">+ Paciente nuevo: ${multi() ? 'crear su ficha al guardar' : 'guardar la cita y crear su ficha'}</button>`;
       ns.querySelectorAll('[data-nl]').forEach(x => { x.onmousedown = e => e.preventDefault(); x.onclick = () => { q.link = x.dataset.nl; paintNs(i); }; });
       ns.querySelector('.nsnew').onclick = () => { if (!ct.value.trim()) return; q.nuevo = true; if (multi()) paintNs(i); else submit(); };
     };
@@ -1002,7 +1002,7 @@ function editCita(id) {
     <div class="acts"><button class="btn del" id="cdel">Borrar cita</button><span class="sp"></span><button class="btn" data-x>Cancelar</button><button class="btn pri" id="cok">Guardar</button></div>`, dl => {
     const paintLink = () => {
       const p = link && pat(link), box = dl.querySelector('#lk');
-      if (p) { box.innerHTML = `<div class="sugg"><button id="opf"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b>${p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : ''}<br><span class="pmeta">${esc(p.tel)} · abrir ficha</span></span></button></div><button class="btn sm" id="unl" style="margin-top:6px">Desvincular</button>`;
+      if (p) { box.innerHTML = `<div class="sugg"><button id="opf"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b>${p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : ''}<br><span class="pmeta">${esc(p.tel)} · abrir ficha</span></span></button></div><button class="btn bigb" id="unl" style="margin-top:8px">Desvincular</button>`;
         box.querySelector('#unl').onclick = () => { link = null; paintLink(); };
         box.querySelector('#opf').onclick = () => { commit(); dl.close(); openPat(p.id); };
         return; }
@@ -1010,7 +1010,7 @@ function editCita(id) {
       box.innerHTML = (s.length ? '<p class="muted" style="font-size:14px">¿Es alguno de estos?</p>' : '<p class="muted" style="font-size:14px">No encuentro ninguna ficha parecida. Busca otra:</p>') +
         `<div class="sugg">${s.map(p => `<button data-l="${p.id}"><span class="num">P${p.num}</span><span style="flex:1"><b>${esc(p.nombre)}</b>${p.domicilio ? '<span class="dom">🏠 Domicilio</span>' : ''}<br><span class="pmeta">${esc(p.tel)}</span></span></button>`).join('')}</div>
         <input id="ls" type="search" placeholder="Buscar ficha por nombre, número o teléfono" style="margin-top:8px"><div class="sugg" id="lsr"></div>
-        <button class="btn sm" id="newp" style="margin-top:8px">+ Crear ficha nueva con esta cita</button>`;
+        <button class="btn full bigb pri2" id="newp" style="margin-top:10px">+ Crear ficha nueva con esta cita</button>`;
       box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { link = b.dataset.l; paintLink(); });
       const ls = box.querySelector('#ls');
       ls.oninput = () => {

@@ -332,3 +332,8 @@ dialog .kb.keep{flex-wrap:wrap;justify-content:flex-start}dialog .kb.keep .btn{w
 .pw{font-size:13px;font-weight:700;margin-top:8px;padding:6px 10px;border-radius:10px}
 .pw.info{background:#fff4dc;color:#8a5a00}.pw.bad{background:var(--red2);color:var(--red)}
 .slot .grp{display:block;font-size:13px;font-weight:700;color:var(--blue)}
+/* 1.7.1: en las ventanas de cita, vincular y crear ficha más grandes; duración y estado más pequeños */
+dialog .sugg button{min-height:62px;padding:10px 12px;font-size:16px}
+dialog .btn.bigb{min-height:54px;font-size:16.5px;font-weight:800;padding:0 16px}
+dialog .btn.pri2{border-color:var(--blue);color:var(--blue);background:var(--blue2)}
+dialog .seg button,dialog .states button{min-height:36px;font-size:14px;border-width:1.5px;border-radius:10px}
